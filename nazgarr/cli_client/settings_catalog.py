@@ -65,6 +65,9 @@ CATALOG = [
     Setting("upload_single_file_folder", "With upload_single_file: keep or remove the folder.", "choice",
             choices=("keep", "remove")),
     Setting("upload_screenshot_count", "Screenshots per upload.", "int"),
+    Setting("upload_links_next_to_source",
+            "Renamed hardlinks of a source already in a seeding folder go next to it, not in the upload folder "
+            "(true/false).", "bool"),
     Setting("upload_tonemap_hdr", "Tone map HDR screenshots (true/false).", "bool"),
     Setting("upload_watch_split_seasons",
             "Split a folder with several seasons from the watched folder into one upload per season (on by default).",

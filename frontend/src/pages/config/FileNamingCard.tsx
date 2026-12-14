@@ -86,6 +86,30 @@ function SingleFileSwitch() {
   )
 }
 
+// Una sorgente già in una cartella di seeding caricata con nomi nuovi: gli
+// hardlink nascono accanto a lei, non nella cartella per gli upload
+// (nazgarr/upload/execute.py::links_root). Spento di default.
+function LinksNextToSourceSwitch() {
+  const { data } = useSetting('upload_links_next_to_source')
+  const save = useSetSetting('upload_links_next_to_source')
+  const enabled = (data?.value ?? '').toLowerCase() === 'true'
+  return (
+    <div className="flex items-start gap-3 rounded-md border p-3">
+      <Switch
+        id="upload-links-next-to-source"
+        checked={enabled}
+        disabled={save.isPending}
+        onCheckedChange={(on) => save.mutate(on ? 'true' : 'false', autosaveFeedback(t('uploadSettings.linksNextToSourceLabel')))}
+        className="mt-0.5"
+      />
+      <div className="grid gap-1">
+        <Label htmlFor="upload-links-next-to-source">{t('uploadSettings.linksNextToSourceLabel')}</Label>
+        <p className="text-xs text-muted-foreground">{t('uploadSettings.linksNextToSourceHelp')}</p>
+      </div>
+    </div>
+  )
+}
+
 export function FileNamingCard() {
   const { data } = useFileNaming()
   const save = useSaveFileNaming()
@@ -105,6 +129,7 @@ export function FileNamingCard() {
       <CardContent className="grid gap-4">
         <AutoRenameSwitch />
         <SingleFileSwitch />
+        <LinksNextToSourceSwitch />
         <NamingRulesEditor value={value} onChange={setDraft} usePreview={useFileNamingPreview} forFileNames />
         <div className="flex flex-wrap justify-end gap-2">
           {!isDefault && (
