@@ -76,20 +76,32 @@ type UploadHistoryPage = Schemas['UploadHistoryResponse']
 // Una pagina dello storico. Verso un'istanza remota di prima dello storico a
 // pagine (le 0.9.x) la risposta la ricostruisce il client dalla lista di
 // sempre (frontend/src/api/compat.ts, audit 2026-10-18, R10).
-export async function fetchHistoryPage(pageParam: number | null): Promise<UploadHistoryPage> {
+export type HistoryOutcome = 'all' | 'failed'
+
+export async function fetchHistoryPage(
+  pageParam: number | null, outcome: HistoryOutcome = 'all',
+): Promise<UploadHistoryPage> {
   return unwrap(
     api.GET('/api/uploads/history', {
-      params: { query: { limit: HISTORY_PAGE_SIZE, ...(pageParam === null ? {} : { before_id: pageParam }) } },
+      params: {
+        query: {
+          limit: HISTORY_PAGE_SIZE,
+          ...(pageParam === null ? {} : { before_id: pageParam }),
+          ...(outcome === 'all' ? {} : { outcome }),
+        },
+      },
     }),
   )
 }
 
 // Lo storico, dal più recente, una pagina alla volta ("Carica altri"). Non
 // si interroga da solo: lo rinnovano le mutation e la coda quando un job ne esce.
-export function useUploadHistory() {
+// outcome 'failed': solo quelli con un tracker fallito (la scheda "Falliti"),
+// sotto la stessa chiave dello storico, così si rinnovano insieme.
+export function useUploadHistory(outcome: HistoryOutcome = 'all') {
   return useInfiniteQuery({
-    queryKey: HISTORY_KEY,
-    queryFn: ({ pageParam }) => fetchHistoryPage(pageParam),
+    queryKey: outcome === 'all' ? HISTORY_KEY : [...HISTORY_KEY, outcome],
+    queryFn: ({ pageParam }) => fetchHistoryPage(pageParam, outcome),
     initialPageParam: null as number | null,
     getNextPageParam: (last) => last.next_before_id ?? undefined,
   })

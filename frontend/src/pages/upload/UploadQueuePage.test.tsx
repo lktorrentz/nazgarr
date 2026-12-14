@@ -30,9 +30,15 @@ vi.mock('@/api/hooks/uploads', () => ({
     ],
   }),
   // Lo storico, a pagine (GET /api/uploads/history): la prima, di 41 in tutto.
-  useUploadHistory: () => historyError ? {
+  useUploadHistory: (outcome?: string) => historyError ? {
     isPending: false, isError: true, error: historyError, data: undefined, isFetching: false, refetch: refetchHistory,
     hasNextPage: false, isFetchingNextPage: false, fetchNextPage,
+  } : outcome === 'failed' ? {
+    // Solo i falliti (outcome=failed); un'istanza remota più vecchia rimanda anche gli altri.
+    isPending: false, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage,
+    data: { pages: [{ total: 2, next_before_id: null, jobs: [
+      job(9, 'failed', { title: 'Broken Movie' }), job(8, 'partial', { title: 'Half Movie' }), job(7, 'done', { title: 'Fine Movie' }),
+    ] }] },
   } : ({
     isPending: false,
     data: {
@@ -111,6 +117,15 @@ describe('UploadQueuePage', () => {
     expect(screen.getByText('History (41)')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
     expect(fetchNextPage).toHaveBeenCalled()
+  })
+
+  it('lists the failed and partly failed uploads in their own tab', () => {
+    render(<MemoryRouter initialEntries={['/?tab=failed']}><UploadQueuePage /></MemoryRouter>)
+
+    expect(screen.getByRole('tab', { name: 'Failed (2)' })).toBeTruthy()
+    expect(screen.getByText('Broken Movie (2024)')).toBeTruthy()
+    expect(screen.getByText('Half Movie (2024)')).toBeTruthy()
+    expect(screen.queryByText('Fine Movie (2024)')).toBeNull()
   })
 
   it('keeps the queue when the history fails, and says so in its tab with a retry', () => {

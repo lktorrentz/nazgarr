@@ -10,6 +10,7 @@ import { MediaInfoPreview } from '@/components/upload/MediaInfoPreview'
 import { MetadataLinks } from '@/components/upload/MetadataLinks'
 import { RetryUploadButton } from '@/components/upload/RetryUploadButton'
 import { TargetWarning } from '@/components/upload/TargetWarning'
+import { UploadError } from '@/components/upload/UploadError'
 import { ActionBadge } from '@/components/upload/TrackerCheckCard'
 import { UploadEventLog } from '@/components/upload/UploadEventLog'
 import { UploadStatusBadge } from '@/components/upload/UploadStatusBadge'
@@ -21,7 +22,7 @@ import { t } from '@/lib/i18n'
 import { formatBytes } from '@/lib/library-filters'
 import type { MediaInfoSummary } from '@/lib/mediainfo'
 import { parseApiDate } from '@/lib/time'
-import { dupeUrl, sourceLabel } from '@/lib/upload'
+import { dupeUrl, sourceLabel, targetError } from '@/lib/upload'
 import { safeHref } from '@/lib/safeUrl'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -104,6 +105,7 @@ export function UploadDetailSheet({ uploadId, onClose }: { uploadId: number | nu
               <div className="grid min-w-0 gap-2">
                 {job.targets.map((target) => {
                   const matches = target.dupes.filter((d) => d.verdict !== 'different')
+                  const failure = target.error_message ? targetError(target, job.events) : null
                   return (
                     <div key={target.id} className="grid min-w-0 gap-1.5 rounded-md border p-3 text-xs">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -121,11 +123,8 @@ export function UploadDetailSheet({ uploadId, onClose }: { uploadId: number | nu
                       {target.info_hash && <p className="font-mono break-all text-muted-foreground">{target.info_hash}</p>}
                       {/* Un tracker pubblicato non ancora in seed (in attesa del recheck, o
                           col seed fallito) è un avviso tradotto, non un errore in rosso. */}
-                      {target.error_message && (target.status === 'done' ? (
-                        <TargetWarning code={target.error_message} />
-                      ) : (
-                        <p className="text-red-600 dark:text-red-400">{target.error_message}</p>
-                      ))}
+                      {target.status === 'done' && target.error_message && <TargetWarning code={target.error_message} />}
+                      {target.status !== 'done' && failure && <UploadError error={failure} />}
                       {matches.length > 0 && (
                         <div className="grid min-w-0 gap-0.5">
                           <span className="text-muted-foreground">{t('upload.history.matchesOnTracker')}</span>

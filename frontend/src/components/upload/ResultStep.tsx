@@ -1,4 +1,4 @@
-import { CircleAlertIcon, CircleCheckIcon, ExternalLinkIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { CircleCheckIcon, ExternalLinkIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { useRetrySeed, type UploadJob } from '@/api/hooks/uploads'
@@ -7,11 +7,12 @@ import { canRetrySeed, currentRunEvents } from '@/components/upload/jobState'
 import { RetryUploadButton } from '@/components/upload/RetryUploadButton'
 import { TargetWarning } from '@/components/upload/TargetWarning'
 import { ActionBadge } from '@/components/upload/TrackerCheckCard'
+import { UploadError } from '@/components/upload/UploadError'
 import { UploadStatusBadge } from '@/components/upload/UploadStatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { t } from '@/lib/i18n'
-import { eventMessage, executionSteps } from '@/lib/upload'
+import { executionSteps, targetError } from '@/lib/upload'
 import { safeHref } from '@/lib/safeUrl'
 
 // Esito finale, tracker per tracker: cosa è stato fatto, il link al
@@ -23,8 +24,6 @@ import { safeHref } from '@/lib/safeUrl'
 
 export function ResultStep({ job }: { job: UploadJob }) {
   const retrySeed = useRetrySeed(job.id)
-  const lastError = (targetId: number) =>
-    [...job.events].reverse().find((event) => event.target_id === targetId && event.level === 'error')
   return (
     <Card>
       <CardHeader>
@@ -43,7 +42,7 @@ export function ResultStep({ job }: { job: UploadJob }) {
       <CardContent className="grid gap-3">
         <ExecutionSteps steps={executionSteps({ ...job, events: currentRunEvents(job.events) })} />
         {job.targets.map((target) => {
-          const error = lastError(target.id)
+          const error = targetError(target, job.events)
           return (
             <div key={target.id} className="grid gap-1 rounded-md border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
@@ -83,12 +82,7 @@ export function ResultStep({ job }: { job: UploadJob }) {
                   {t('upload.result.retrySeed')}
                 </Button>
               )}
-              {target.status === 'failed' && (
-                <p className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
-                  <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-                  {error ? eventMessage(error) : target.error_message}
-                </p>
-              )}
+              {target.status === 'failed' && error && <UploadError error={error} />}
             </div>
           )
         })}

@@ -1674,6 +1674,8 @@ export interface paths {
          * Upload History
          * @description Lo storico (upload finiti) a pagine: before_id = l'id più piccolo della
          *     pagina prima. Non si interroga in continuazione, e cresce senza fine.
+         *     outcome=failed: solo quelli con almeno un tracker fallito (falliti del
+         *     tutto o in parte), per la scheda "Falliti"; total conta quelli.
          */
         get: operations["upload_history_api_uploads_history_get"];
         put?: never;
@@ -9681,6 +9683,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 before_id?: number | null;
+                outcome?: "all" | "failed";
             };
             header?: never;
             path?: never;

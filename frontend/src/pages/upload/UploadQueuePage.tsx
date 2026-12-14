@@ -31,6 +31,8 @@ import { parseApiDate } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
 const FINAL_STATES = ['done', 'partial', 'failed', 'cancelled']
+// Finiti con almeno un tracker fallito (la scheda "Falliti").
+const FAILED_OUTCOMES = ['failed', 'partial']
 // In corso: prima quello che gira, poi la coda in ordine, poi quelli che
 // aspettano l'utente, poi quelli che il worker sta identificando/analizzando.
 const ACTIVE_ORDER = ['running', 'queued', 'awaiting_decision', 'awaiting_match', 'analyzing', 'identifying']
@@ -285,12 +287,13 @@ function QuickResume({ job }: { job: UploadJobSummary }) {
   )
 }
 
-function HistoryList({ jobs, onOpen, more }: {
+function HistoryList({ jobs, onOpen, more, empty = 'upload.noUploadsYet' }: {
   jobs: UploadJobSummary[]
   onOpen: (id: number) => void
   more: ReturnType<typeof useUploadHistory>
+  empty?: string
 }) {
-  if (jobs.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">{t('upload.noUploadsYet')}</p>
+  if (jobs.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">{t(empty)}</p>
   return (
     <>
       <ul className="grid gap-2">
@@ -366,6 +369,14 @@ export function UploadQueuePage() {
   const history = historyQuery.data?.pages.flatMap((page) => page.jobs) ?? []
   const historyTotal = historyQuery.data?.pages[0]?.total ?? history.length
   const historyFailed = historyQuery.isError && historyQuery.data === undefined
+  // "Falliti": gli upload finiti con almeno un tracker fallito, chiesti al
+  // backend (lo storico è a pagine). Il filtro si ripete qui per un'istanza
+  // remota che non conosce ancora il parametro e rimanda tutto lo storico.
+  const failedQuery = useUploadHistory('failed')
+  const failedJobs = (failedQuery.data?.pages.flatMap((page) => page.jobs) ?? [])
+    .filter((job) => FAILED_OUTCOMES.includes(job.status))
+  const failedTotal = failedQuery.data?.pages[0]?.total ?? failedJobs.length
+  const failedUnavailable = failedQuery.isError && failedQuery.data === undefined
 
   return (
     <div className="grid gap-4">
@@ -378,6 +389,10 @@ export function UploadQueuePage() {
               <TabsTrigger value="active">{t('upload.history.activeTab', { count: active.length })}</TabsTrigger>
               <TabsTrigger value="history">
                 {historyFailed ? t('upload.history.historyTabPlain') : t('upload.history.historyTab', { count: historyTotal })}
+              </TabsTrigger>
+              <TabsTrigger value="failed">
+                {failedQuery.data === undefined
+                  ? t('upload.history.failedTabPlain') : t('upload.history.failedTab', { count: failedTotal })}
               </TabsTrigger>
             </TabsList>
             <Button data-tour="upload.new" onClick={() => navigate('/upload/new')}>
@@ -393,6 +408,13 @@ export function UploadQueuePage() {
               <HistoryFailed query={historyQuery} />
             ) : (
               <HistoryList jobs={history} onOpen={setOpenId} more={historyQuery} />
+            )}
+          </TabsContent>
+          <TabsContent value="failed" className="pt-2">
+            {failedUnavailable ? (
+              <HistoryFailed query={failedQuery} />
+            ) : (
+              <HistoryList jobs={failedJobs} onOpen={setOpenId} more={failedQuery} empty="upload.history.noFailed" />
             )}
           </TabsContent>
         </Tabs>

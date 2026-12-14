@@ -581,6 +581,10 @@ def list_uploads(scope: Literal["all", "active"] = "all", session: Session = Dep
     return _summaries(session, query.order_by(UploadJob.id.desc()))
 
 
+# Un upload finito con almeno un tracker fallito: del tutto, o in parte.
+FAILED_OUTCOMES = ("failed", "partial")
+
+
 class UploadHistoryResponse(BaseModel):
     jobs: list[UploadJobSummary]  # finiti, dal più recente
     total: int  # tutti quelli finiti, non solo questa pagina
@@ -589,11 +593,15 @@ class UploadHistoryResponse(BaseModel):
 
 @router.get("/history", response_model=UploadHistoryResponse)
 def upload_history(
-    limit: int = Query(50, ge=1, le=500), before_id: int | None = None, session: Session = Depends(get_session),
+    limit: int = Query(50, ge=1, le=500), before_id: int | None = None,
+    outcome: Literal["all", "failed"] = "all", session: Session = Depends(get_session),
 ):
     """Lo storico (upload finiti) a pagine: before_id = l'id più piccolo della
-    pagina prima. Non si interroga in continuazione, e cresce senza fine."""
-    final = session.query(UploadJob).filter(UploadJob.status.in_(upload_jobs.FINAL_STATES))
+    pagina prima. Non si interroga in continuazione, e cresce senza fine.
+    outcome=failed: solo quelli con almeno un tracker fallito (falliti del
+    tutto o in parte), per la scheda "Falliti"; total conta quelli."""
+    states = FAILED_OUTCOMES if outcome == "failed" else upload_jobs.FINAL_STATES
+    final = session.query(UploadJob).filter(UploadJob.status.in_(states))
     total = final.count()
     page = final.filter(UploadJob.id < before_id) if before_id is not None else final
     jobs = _summaries(session, page.order_by(UploadJob.id.desc()).limit(limit + 1))

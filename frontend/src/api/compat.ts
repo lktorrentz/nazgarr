@@ -18,6 +18,7 @@ type Schemas = components['schemas']
 const MISSING = new Set([404, 405, 422])
 // Come nazgarr/upload/jobs.py FINAL_STATES: quelli che lo storico elenca.
 const FINAL_STATES = new Set(['done', 'partial', 'failed', 'cancelled'])
+const FAILED_OUTCOMES = new Set(['failed', 'partial'])
 
 type Build = (old: unknown, url: URL) => unknown
 
@@ -31,8 +32,9 @@ const FALLBACKS: Record<string, Fallback> = {
     // Senza scope l'elenco di tutti gli upload, dal più recente.
     path: '/api/uploads',
     build: (old, url): Schemas['UploadHistoryResponse'] => {
+      const states = url.searchParams.get('outcome') === 'failed' ? FAILED_OUTCOMES : FINAL_STATES
       const finished = (old as Schemas['UploadJobSummary'][])
-        .filter((job) => FINAL_STATES.has(job.status))
+        .filter((job) => states.has(job.status))
         .sort((a, b) => b.id - a.id)
       const before = Number(url.searchParams.get('before_id'))
       const jobs = Number.isInteger(before) && before > 0 ? finished.filter((job) => job.id < before) : finished

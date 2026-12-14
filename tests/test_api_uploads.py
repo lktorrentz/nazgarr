@@ -669,6 +669,12 @@ def test_active_jobs_and_the_history_in_pages(client):
     assert first["total"] == 5 and [j["id"] for j in first["jobs"]] == done[::-1][:2]
     assert [j["id"] for j in second["jobs"]] == done[::-1][2:4]
     assert [j["id"] for j in last["jobs"]] == done[:1] and last["next_before_id"] is None
+    # Solo i falliti, del tutto o in parte, con il loro totale e le stesse pagine.
+    failed = client.get("/api/uploads/history", params={"outcome": "failed", "limit": 1}).json()
+    assert failed["total"] == 2 and [j["status"] for j in failed["jobs"]] == ["partial"]
+    rest = client.get(
+        "/api/uploads/history", params={"outcome": "failed", "before_id": failed["next_before_id"]}).json()
+    assert [j["status"] for j in rest["jobs"]] == ["failed"] and rest["next_before_id"] is None
     # Il riordino della coda risponde con la stessa lista della coda.
     reordered = client.put("/api/uploads/queue", json={"job_ids": [active[0]]}).json()
     assert [j["id"] for j in reordered] == active[::-1]
