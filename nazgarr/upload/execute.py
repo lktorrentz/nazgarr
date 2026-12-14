@@ -123,6 +123,27 @@ def seeding_area(job: UploadJob) -> list[str]:
     return disk_folders.absolute(job.disk, "seeding")
 
 
+NEXT_TO_SOURCE_SETTING = "upload_links_next_to_source"
+
+
+def links_root(session: Session, job: UploadJob, root: str) -> str:
+    """Dove nascono gli hardlink di un upload (nomi nuovi, o i nomi del
+    torrent del tracker in un reseed): la cartella per gli upload (root).
+    Con l'impostazione accesa (richiesta di un utente, 2026-12-14; spenta
+    di default), per una sorgente già in una cartella di seeding nascono
+    accanto a lei: chi tiene i torrent in sottocartelle per categoria
+    (qbittorrent/ITTFilm) li ritrova lì, senza spostarli a mano dalla
+    cartella per gli upload. Mai per la cartella osservata o per un pack,
+    che una cartella loro non ce l'hanno."""
+    if not settings_registry.get_bool(session, NEXT_TO_SOURCE_SETTING):
+        return root
+    if job.origin == "watch" or upload_pack.is_pack(job):
+        return root
+    if _inside(job.source_path, seeding_area(job)) or _inside(job.source_path, root):
+        return os.path.dirname(job.source_path.rstrip(os.sep))
+    return root
+
+
 def _inside(path: str, folder: str | list[str] | None) -> bool:
     if folder is None:
         return False
@@ -288,7 +309,7 @@ def prepare_content(session: Session, job: UploadJob, ctx: dict) -> str:
         ctx["save_path"] = os.path.dirname(source)
         refresh_mediainfo(session, job, plan, None)
         return source
-    root = ctx["seed_root"]()
+    root = links_root(session, job, ctx["seed_root"]())
     base = os.path.join(root, *plan.folder.split("/")) if plan.folder else root
     pairs = [(source, os.path.join(base, *target.split("/"))) for source, target in plan.files]
     # Da qui un reseed del motore approvato nel frattempo può riusarli (_used_elsewhere).
@@ -768,11 +789,13 @@ def _seed_candidates(session: Session, job: UploadJob) -> list[str]:
     candidates = []
     with contextlib.suppress(UploadJobError):
         root = seed_root(job)
+        # Prima accanto alla sorgente, se lì sono nati i suoi hardlink (links_root).
+        roots = list(dict.fromkeys([links_root(session, job, root), root]))
         with contextlib.suppress(Exception):
             folder = upload_file_names.plan(session, job).folder
             if folder:
-                candidates.append(os.path.join(root, *folder.split("/")))
-        candidates.append(root)
+                candidates.extend(os.path.join(one, *folder.split("/")) for one in roots)
+        candidates.extend(roots)
     if _seeds_from_source(job):
         candidates.append(os.path.dirname(job.source_path.rstrip(os.sep)))
     return candidates
@@ -790,6 +813,7 @@ def _relink_for_seed(session: Session, job: UploadJob, torrent: torf.Torrent) ->
     except Exception as exc:  # la sorgente cambiata da allora: i nomi non si rifanno
         raise UploadJobError("upload_seed_files_missing") from exc
     if plan.renamed or plan.single_file or upload_pack.is_pack(job) or job.origin == "watch":
+        root = links_root(session, job, root)
         base = os.path.join(root, *plan.folder.split("/")) if plan.folder else root
         pairs = [(source, os.path.join(base, *target.split("/"))) for source, target in plan.files]
     else:
@@ -1139,7 +1163,7 @@ def run_reseed(session: Session, job: UploadJob, target: UploadTarget, ctx: dict
     if in_place:
         save_path = parent
     else:
-        save_path = ctx["seed_root"]()
+        save_path = links_root(session, job, ctx["seed_root"]())
         link_files(destinations(save_path), save_path)
     _remember_seeded(ctx, target, [dst for _src, dst in destinations(save_path)])
     allowed = expected_missing_bytes(sum(e.length for e in missing), len(missing), parsed.piece_length)

@@ -70,6 +70,9 @@ _SPECS = [
     SettingSpec("upload_auto_rename", "bool", True),
     SettingSpec("upload_single_file", "bool", False),
     SettingSpec("upload_single_file_folder", "choice", "keep", choices=("keep", "remove")),
+    # Hardlink con i nomi nuovi accanto a una sorgente già in una cartella di
+    # seeding, non nella cartella per gli upload (nazgarr/upload/execute.py::links_root).
+    SettingSpec("upload_links_next_to_source", "bool", False),
     SettingSpec("upload_tonemap_hdr", "bool", False),
     SettingSpec("upload_screenshot_count", "int", 4, minimum=0, maximum=12),
     # Una stagione incompleta dalla cartella osservata: un upload per episodio (nazgarr/upload/split.py).

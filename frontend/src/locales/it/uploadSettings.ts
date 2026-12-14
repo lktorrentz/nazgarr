@@ -67,6 +67,9 @@ export const uploadSettings = {
   'uploadSettings.autoRenameLabel': 'Rinomina i file in automatico',
   'uploadSettings.autoRenameHelp':
     'Acceso: i nomi del torrent in hardlink se c’è, altrimenti questo pattern per i file della libreria e le release della cartella osservata. Spento: ogni upload parte con i nomi originali; su ogni upload puoi comunque scegliere un’altra opzione.',
+  'uploadSettings.linksNextToSourceLabel': 'Nomi nuovi accanto a una sorgente già nella cartella dei torrent',
+  'uploadSettings.linksNextToSourceHelp':
+    'Quando carichi, con nomi dei file nuovi, qualcosa che è già in una cartella dei torrent (per esempio un file che nessun client segue più), i suoi hardlink nascono nella stessa cartella della sorgente invece che nella cartella per i nuovi upload, e il client seeda da lì. Utile se tieni i torrent in una sottocartella per categoria o per tracker. Il file col vecchio nome resta dov’è: Nazgarr non lo elimina mai. Con i nomi originali non cambia niente: seeda sul posto, senza nuovi hardlink.',
   'uploadSettings.singleFileLabel': 'File singolo al posto di una cartella con un file',
   'uploadSettings.singleFileHelp':
     "Quando l'unico file che entra nel torrent è dentro una cartella, il torrent è solo quel file, senza cartella. Sample e file di sistema non entrano mai nel torrent e non contano; un nfo sì, e il torrent resta una cartella.",

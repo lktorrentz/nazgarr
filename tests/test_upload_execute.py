@@ -3176,3 +3176,30 @@ def test_a_published_upload_left_in_flight_ends_published_not_step_not_available
     assert (job.status, a.status, a.error_message, a.torrent_id_remote) == ("done", "done", "seed_failed", "100")
     assert "upload_step_not_available" not in [e.code for e in job.events]
     assert env["trackers"]["a"].uploads == []  # mai un secondo invio
+
+
+@pytest.mark.parametrize("next_to_source", [False, True])
+def test_renamed_links_of_a_source_in_the_seeding_folder_go_next_to_it_when_asked(
+        db_session, tmp_path, env, next_to_source):
+    """Un orfano in una sottocartella per categoria (torrents/ITTFilm),
+    caricato con i nomi generati: l'hardlink nuovo nasce nella cartella per
+    gli upload, o accanto all'orfano con l'impostazione accesa (richiesta
+    di un utente, 2026-12-14). L'orfano non si tocca in nessun caso."""
+    from nazgarr.core import settings_repo
+
+    settings_repo.set_setting(db_session, upload_execute.NEXT_TO_SOURCE_SETTING, "true" if next_to_source else "false")
+    db_session.commit()
+    orphan = write_video(env["root"] / "torrents" / "ITTFilm" / "the.matrix.1999.1080p.web-grp.mkv", 300 * KB)
+    job = _approved(db_session, env, "torrents/ITTFilm/" + orphan.name,
+                    {"a": _upload("Matrix A"), "b": {"action": "skip"}}, file_naming="generated")
+
+    _run(db_session, tmp_path, job)
+
+    assert job.status == "done", [e.code for e in job.events]
+    seeds_in = env["root"] / "torrents" / ("ITTFilm" if next_to_source else "")
+    name = torf.Torrent.read(job.targets[0].torrent_path).name
+    assert name != orphan.name
+    assert os.path.samefile(seeds_in / name, orphan)
+    assert _adds(env["client"]) == [(job.targets[0].torrent_path, str(seeds_in).rstrip(os.sep))]
+    assert orphan.is_file()
+    assert (env["root"] / "torrents" / name).exists() is not next_to_source
