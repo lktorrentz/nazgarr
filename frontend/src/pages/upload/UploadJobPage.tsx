@@ -10,11 +10,12 @@ import { ResultStep } from '@/components/upload/ResultStep'
 import { FloatingActivity } from '@/components/upload/FloatingActivity'
 import { JobToolbar } from '@/components/upload/JobToolbar'
 import { MatchSummaryCard } from '@/components/upload/MatchSummaryCard'
+import { UploadError } from '@/components/upload/UploadError'
 import { UploadStatusBadge } from '@/components/upload/UploadStatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { t } from '@/lib/i18n'
-import { eventMessage, sourceLabel } from '@/lib/upload'
+import { sourceLabel } from '@/lib/upload'
 
 // Prima del match: il nome della sorgente, niente poster.
 function JobHeader({ job }: { job: UploadJob }) {
@@ -48,13 +49,16 @@ function WorkingStep({ job }: { job: UploadJob }) {
 
 function FailedStep({ job }: { job: UploadJob }) {
   const lastError = [...job.events].reverse().find((event) => event.level === 'error')
+  const failure = lastError
+    ? { code: lastError.code, params: lastError.params }
+    : job.error_message ? { code: job.error_message, params: {} } : null
   return (
     <Card className="border-red-500/40">
       <CardHeader>
         <CardTitle className="text-base">{t('upload.failedTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="text-sm">
-        {lastError ? eventMessage(lastError) : job.error_message}
+      <CardContent>
+        {failure && <UploadError error={failure} className="text-sm" />}
       </CardContent>
     </Card>
   )

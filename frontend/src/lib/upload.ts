@@ -58,6 +58,75 @@ export function eventMessage(event: { code: string; params: Record<string, unkno
   return message === key ? t(`errors.${event.code}`, params) : message
 }
 
+// Un errore dell'upload come lo si mostra (components/upload/UploadError.tsx):
+// il codice e i parametri dell'evento d'errore, o il solo codice rimasto sul
+// tracker (error_message) quando il registro non ha il suo evento.
+export interface UploadErrorInfo {
+  code: string
+  params: Record<string, unknown>
+}
+
+// Codici di error_message che nel registro (e nei testi) hanno un altro nome.
+const ERROR_ALIASES: Record<string, string> = { interrupted: 'target_interrupted' }
+
+// Errori del sistema operativo con la stessa spiegazione di un altro.
+const ERRNO_ALIASES: Record<string, string> = { EPERM: 'EACCES' }
+
+const isCode = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9_]+$/.test(value)
+const translated = (key: string) => t(key) !== key
+// Il parametro "error" è un altro codice (con la sua frase), non un testo qualunque di una parola.
+const isKnownCode = (value: unknown): value is string =>
+  isCode(value) && (translated(`errors.${value}`) || translated(`upload.event.${value}`))
+
+export function targetError(
+  target: { id: number; error_message?: string | null },
+  events: { target_id?: number | null; level: string; code: string; params: Record<string, unknown> }[],
+): UploadErrorInfo | null {
+  const event = [...events].reverse().find((e) => e.target_id === target.id && e.level === 'error')
+  if (event) return { code: event.code, params: event.params }
+  if (!target.error_message) return null
+  return { code: ERROR_ALIASES[target.error_message] ?? target.error_message, params: {} }
+}
+
+// Sempre una frase, mai il codice nudo: quella dell'evento o dell'errore;
+// senza i suoi parametri i segnaposto rimasti si tolgono ("...: {error}").
+// Un codice senza frase diventa "Errore non previsto (codice)"; un testo
+// che non è un codice (un'eccezione non nostra) si mostra com'è.
+export function errorMessage(error: UploadErrorInfo): string {
+  const message = eventMessage(error)
+  if (message === `errors.${error.code}`) {
+    return isCode(error.code) ? t('upload.error.unknown', { code: error.code }) : error.code
+  }
+  return message.replace(/\s*\(\{\w+\}\)/g, '').replace(/:?\s*\{\w+\}/g, '').trim()
+}
+
+// La spiegazione da aprire sotto l'errore: la più precisa che c'è. Prima
+// l'errore del sistema operativo (errno, nazgarr/upload/jobs.py::error_of),
+// poi il codice dentro "error" (upload_failed: upload_cross_device), poi
+// quello dell'evento; altrimenti dove andare a guardare.
+export function errorHelp(error: UploadErrorInfo): string {
+  const errno = typeof error.params.errno === 'string' ? error.params.errno : null
+  const candidates = [
+    errno ? `errno.${ERRNO_ALIASES[errno] ?? errno}` : null,
+    isKnownCode(error.params.error) ? error.params.error : null,
+    error.code,
+  ]
+  for (const candidate of candidates) {
+    if (candidate && translated(`upload.errorHelp.${candidate}`)) return t(`upload.errorHelp.${candidate}`, error.params)
+  }
+  return t('upload.errorHelp.generic')
+}
+
+// Il dettaglio tecnico: il codice (e l'errno) e il testo dell'errore così
+// com'è arrivato, se non è a sua volta un codice già tradotto nella frase.
+export function errorTechnicalDetail(error: UploadErrorInfo): string {
+  const raw = error.params.error
+  const errno = typeof error.params.errno === 'string' ? error.params.errno : null
+  const head = [isCode(error.code) ? error.code : null, isKnownCode(raw) ? raw : null, errno].filter(Boolean).join(' · ')
+  const text = typeof raw === 'string' && !isKnownCode(raw) ? raw : ''
+  return [head, text].filter(Boolean).join('\n')
+}
+
 // Bozza della decisione per un tracker, al secondo punto di approvazione.
 // touched: i campi che l'utente ha cambiato a mano; gli altri seguono i
 // valori proposti dal backend, che cambiano quando si salvano gli override.

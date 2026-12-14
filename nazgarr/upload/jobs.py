@@ -12,6 +12,7 @@ chiesto dall'utente nel frattempo non deve essere sovrascritto dal passo
 che il worker stava finendo.
 """
 
+import errno
 import json
 import logging
 import os
@@ -72,7 +73,13 @@ def error_of(exc: BaseException) -> tuple[str, dict]:
     # Il testo va nel registro del job (e nel CLI): un errore di httpx ha
     # l'URL completo, con chiavi e passkey.
     text = safe_error(exc) or type(exc).__name__
-    return text, {"error": text}
+    params = {"error": text}
+    # Un errore del sistema operativo (anche dentro torf): il suo nome
+    # (ENOSPC, EACCES...) dice all'interfaccia quale spiegazione mostrare.
+    number = getattr(exc, "errno", None)
+    if isinstance(number, int) and number in errno.errorcode:
+        params["errno"] = errno.errorcode[number]
+    return text, params
 
 
 def error_text(exc: BaseException) -> str:

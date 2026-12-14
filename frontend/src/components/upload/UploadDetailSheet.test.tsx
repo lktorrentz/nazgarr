@@ -12,7 +12,7 @@ const job = {
     { id: 1, tracker_label: 'ITT', action: 'reseed', status: 'done', approved_name: null, info_hash: null,
       remote_url: null, error_message: 'seed_recheck_pending', dupes: [] },
     { id: 2, tracker_label: 'Other', action: 'upload', status: 'failed', approved_name: null, info_hash: null,
-      remote_url: null, error_message: 'rejected', dupes: [] },
+      remote_url: null, error_message: 'upload_prepare_failed', dupes: [] },
   ],
 } as unknown as UploadJob
 
@@ -29,6 +29,9 @@ describe('UploadDetailSheet', () => {
     const pending = screen.getByText(/stopped until its recheck passes/)
     expect(pending.className).toContain('text-amber-600')
     expect(screen.queryByText('seed_recheck_pending')).toBeNull()
-    expect(screen.getByText('rejected').className).toContain('text-red-600')
+    // Un errore: la frase (mai il codice), in rosso, con la spiegazione da aprire.
+    expect(screen.queryByText('upload_prepare_failed')).toBeNull()
+    expect(screen.getByText('Preparing the upload failed').closest('p')?.className).toContain('text-red-600')
+    expect(screen.getByRole('button', { name: 'What it means and what to do' })).toBeTruthy()
   })
 })

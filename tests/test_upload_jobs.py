@@ -799,3 +799,14 @@ def test_error_texts_for_the_job_log_never_carry_a_passkey():
     assert "0123456789abcdef" not in code and params == {"error": code}
     assert upload_jobs.error_of(UploadJobError("upload_seed_folder_missing", path="/x")) == (
         "upload_seed_folder_missing", {"path": "/x"})
+
+
+def test_an_os_error_keeps_its_errno_name_for_the_explanation():
+    """Lo spazio finito, un permesso negato: il nome dell'errno va nei
+    parametri dell'evento, e l'interfaccia sceglie da lì cosa spiegare."""
+    code, params = upload_jobs.error_of(OSError(28, "No space left on device"))
+    assert params == {"error": code, "errno": "ENOSPC"}
+    assert "No space left" in code
+    # Un errore qualunque, o un errno che non è un numero noto: niente errno.
+    assert "errno" not in upload_jobs.error_of(ValueError("boom"))[1]
+    assert "errno" not in upload_jobs.error_of(OSError("no number"))[1]
