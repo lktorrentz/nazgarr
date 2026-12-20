@@ -19,13 +19,14 @@ from nazgarr.core.errors import CodedError
 # Testi liberi (None vale il default).
 _TEXT = (
     "separator", "group_separator", "subs_format", "subs_multi_format", "subs_style", "sdr_label",
-    "title_language", "language", "subs_label", "audio",
+    "title_language", "language", "subs_label", "audio", "default_group",
 )
 # Mappe testo -> testo: i template per tipo e le etichette.
 _MAPS = ("templates", "audio_codecs", "type_labels", "hybrid_type_labels", "format_labels")
 _LANGUAGES = ("audio_languages", "subs_languages")
 TITLE_CHOICES = ("original", "local", "local_original")
 LANGUAGE_STYLES = ("none", "all", "primary_first")
+AUDIO_TRACKS = ("tracker_language",)
 
 
 class NamingRulesError(CodedError):
@@ -64,9 +65,13 @@ def validate(rules) -> dict:
             raise NamingRulesError(f"{key}.style")
         if value.get("primary") is not None and not isinstance(value["primary"], str):
             raise NamingRulesError(f"{key}.primary")
+        if value.get("joiner") is not None and not isinstance(value["joiner"], str):
+            raise NamingRulesError(f"{key}.joiner")
         multi_from = value.get("multi_from")
         if multi_from is not None and (not _is_int(multi_from) or multi_from < 0):
             raise NamingRulesError(f"{key}.multi_from")
+    if rules.get("audio_track") is not None and rules["audio_track"] not in AUDIO_TRACKS:
+        raise NamingRulesError("audio_track")
     if rules.get("version") is not None and not _is_int(rules["version"]):
         raise NamingRulesError("version")
     return rules

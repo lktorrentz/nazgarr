@@ -69,7 +69,7 @@ DEFAULT_RULES = {
     "templates": {"default": DEFAULT_TEMPLATE},
     "title": "original",  # original | local | local_original (titolo originale seguito da quello locale)
     "title_language": None,  # es. "it": titolo TMDB in quella lingua per {local_title}
-    "audio_languages": {"style": "none"},  # none | all | primary_first (+ primary, multi_from)
+    "audio_languages": {"style": "none"},  # none | all | primary_first (+ primary, multi_from, joiner)
     "subs_languages": {"style": "all"},  # come audio_languages, per {subs_languages}
     "subs_format": "SUBS {subs_languages}",  # come si scrive {subs} se ci sono sottotitoli; "" = mai
     "subs_multi_format": None,  # es. "MULTI SUBS": {subs} quando le lingue diventano MULTI (multi_from)
@@ -78,6 +78,10 @@ DEFAULT_RULES = {
     # subs_format.
     "subs_style": None,
     "sdr_label": None,  # es. "SDR": scritto al posto dell'HDR quando non c'è
+    # "tracker_language": {audio} (codec, canali, Atmos) dalla traccia migliore
+    # nella lingua del tracker, non da quella di default. None = la traccia di default.
+    "audio_track": None,
+    "default_group": None,  # es. "NoGroup": il gruppo quando il nome non ne dice uno
     "separator": " ",
     "group_separator": "-",
 }
@@ -529,6 +533,8 @@ def _audio_values(tracks: list[dict], rules: dict) -> dict:
     if not usable:
         return {}
     main = next((t for t in usable if t.get("default")), usable[0])
+    if rules.get("audio_track") == "tracker_language":
+        main = _best_track_in(usable, rules.get("language")) or main
     codec, channels, atmos = _audio_parts(main, codecs)
     # Stesso codec e stessi canali una volta sola (due tracce DD 5.1 in lingue
     # diverse sono "DD 5.1", le lingue le dice {audio_languages}). L'oggetto
@@ -542,6 +548,33 @@ def _audio_values(tracks: list[dict], rules: dict) -> dict:
         "audio": every if rules.get("audio") == "all" else _audio_label(main, codecs),  # "all": regole v1
         "audio_codec": codec, "audio_channels": channels, "audio_atmos": atmos, "audio_all": every,
     }
+
+
+# Dalla traccia migliore alla peggiore: lossless e a oggetti prima, poi i
+# lossy per bitrate tipico. Un codec non in elenco viene dopo tutti questi.
+_AUDIO_QUALITY = (
+    "DTS:X", "MLP FBA", "DTS-HD MA", "PCM", "FLAC", "DTS-HD HRA", "E-AC-3", "DTS", "AC-3", "Opus", "AAC",
+    "Vorbis", "MPEG Audio",
+)
+
+
+def _best_track_in(tracks: list[dict], lang3: str | None) -> dict | None:
+    """La traccia di qualità più alta in quella lingua (codice a tre lettere):
+    prima il codec (_AUDIO_QUALITY), poi i canali, poi l'oggetto (Atmos).
+    None se nessuna traccia è in quella lingua."""
+    if not lang3:
+        return None
+    same = [t for t in tracks if t.get("language") and _lang3(t["language"]) == lang3]
+    if not same:
+        return None
+
+    def rank(track: dict) -> tuple:
+        key = _audio_codec_key(track)
+        quality = _AUDIO_QUALITY.index(key) if key in _AUDIO_QUALITY else len(_AUDIO_QUALITY)
+        _codec, _channels, atmos = _audio_parts(track, {})
+        return (quality, -int(track.get("channels") or 0), atmos is None)
+
+    return min(same, key=rank)
 
 
 def _lang3(language: str) -> str:
@@ -578,13 +611,15 @@ def _languages_value(tracks: list[dict], config: dict | None) -> str | None:
     # Da multi_from lingue in su, "MULTI" al posto dell'elenco; con
     # primary_first la lingua principale del tracker resta davanti.
     many = len(langs) >= (config.get("multi_from") or 99)
+    # Fra una lingua e l'altra: uno spazio, o es. " - " (ShareIsland: "ITA - ENG").
+    joiner = config.get("joiner") or " "
     if style == "all":
-        return "MULTI" if many else " ".join(langs)
+        return "MULTI" if many else joiner.join(langs)
     primary = config.get("primary")
     head = [primary] if primary in langs else []
     if many:
-        return " ".join([*head, "MULTI"])
-    return " ".join([*head, *(lang for lang in langs if lang != primary)])
+        return joiner.join([*head, "MULTI"])
+    return joiner.join([*head, *(lang for lang in langs if lang != primary)])
 
 
 def episode_token(episode: int | list[int]) -> str:
@@ -721,6 +756,10 @@ def release_values(
     if overrides.get("hdr") not in (None, ""):
         values["hdr_full"] = overrides["hdr"]  # corretto a mano: vale per tutti e due
     cleared = set(overrides.get("cleared") or ()) & set(CLEARABLE_FIELDS)
+    # Nessun gruppo nel nome: quello di default del tracker (es. NoGroup),
+    # a meno che l'utente non l'abbia tolto a mano.
+    if not values.get("group") and rules.get("default_group"):
+        values["group"] = rules["default_group"]
     for key in cleared:
         values[key] = None
     # Anche le varianti: niente HDR né "SDR", niente audio nemmeno completo.
@@ -774,10 +813,14 @@ _TOKEN = re.compile(r"\{(\w+)\}")
 
 
 def template_for(rules: dict, release_type_key: str | None, content_type: str | None = None) -> str:
-    """Il pattern per le serie se è una serie e il profilo ne ha uno (di
-    solito senza anno), poi quello del tipo di release, poi il principale."""
+    """Per una serie, il pattern delle serie per quel tipo ("tv.REMUX") e poi
+    quello delle serie ("tv", di solito senza anno); poi quello del tipo di
+    release, poi il principale."""
     templates = rules.get("templates") or {}
-    for key in (("tv",) if content_type == "tv" else ()) + ((release_type_key,) if release_type_key else ()):
+    keys: tuple = ()
+    if content_type == "tv":
+        keys = ((f"tv.{release_type_key}",) if release_type_key else ()) + ("tv",)
+    for key in keys + ((release_type_key,) if release_type_key else ()):
         template = (templates.get(key) or "").strip()
         if template:
             return template
