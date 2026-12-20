@@ -1,0 +1,101 @@
+# Profilo bundlato per ShareIsland (SHRI), tracker UNIT3D (docs/SPEC.md §9).
+#
+# category_id/resolution_id: default standard UNIT3D.
+# type_id: mapping specifico ShareIsland, preso dal codice reale di
+# Upload-Assistant (src/trackers/SHRI.py, riferimento di dominio: solo la
+# tabella id/nome, nessun codice riusato). Categorie, tipi e risoluzioni
+# verificati dall'utente sulla pagina di upload del sito il 2026-12-20.
+key: shareisland
+label: "ShareIsland"
+adapter_type: unit3d
+base_url: "https://shareisland.org"
+announce_url_page: "https://shareisland.org/torrents/create"
+upload:
+  language: it
+  # movie_foreign: "Foreign Movie", per un film senza una traccia audio
+  # italiana (verificato sulla pagina di upload il 2026-12-20, come gli altri id).
+  category_id:
+    movie: 1
+    movie_foreign: 28
+    tv: 2
+  # DVDRip e BRRip sono encode per ShareIsland (stesso id). WEBMux e DLMux
+  # non hanno un tipo: la decisione dell'upload lo segnala.
+  type_id:
+    DISC: 26
+    REMUX: 7
+    ENCODE: 15
+    WEBDL: 27
+    WEBRIP: 51
+    HDTV: 33
+    DVDRIP: 15
+    BRRIP: 15
+  resolution_id:
+    "8640p": 10
+    "4320p": 1
+    "2160p": 2
+    "1440p": 3
+    "1080p": 3
+    "1080i": 4
+    "720p": 5
+    "576p": 6
+    "576i": 7
+    "480p": 8
+    "480i": 9
+  # Regole di naming dalla "Convenzione dei Titoli" del regolamento di
+  # ShareIsland (§8-9), con le scelte dell'utente (2026-12-20): titolo
+  # italiano, niente anno nelle serie (il regolamento lo vuole solo se è nel
+  # titolo su TVDB: lo si aggiunge a mano), NoGroup senza un gruppo, niente
+  # titolo dell'episodio.
+  naming:
+    version: 1
+    force: false
+    title: local
+    # ITA - ENG, ITA - MULTI da tre lingue; la sola lingua originale (FRA) se
+    # l'italiano non c'è.
+    audio_languages:
+      style: primary_first
+      multi_from: 3
+      joiner: " - "
+    subs_languages:
+      style: none
+    # Codec, canali e Atmos della traccia italiana migliore (§9.5.14-16).
+    audio_track: tracker_language
+    default_group: NoGroup
+    group_separator: "-"
+    # {format} è "UHD" solo a 2160p; le altre risoluzioni non lo scrivono.
+    # HDTV: la sorgente lo dice già ({source}).
+    type_labels:
+      HDTV: ""
+    format_labels:
+      FullHD: ""
+      HD: ""
+      SD: ""
+    audio_codecs:
+      DTS-HD HRA: "DTS-HD HR"
+    # Encode, DVDRip, BRRip: Titolo Anno LINGUA Edizione Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag
+    templates:
+      default: "{title} {year} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {source} {type} {audio} {hdr} {video_codec} {group}"
+      WEBDL: "{title} {year} {audio_languages} {edition} {hybrid} {repack} {resolution} {service} {type} {audio} {hdr} {video_codec} {group}"
+      WEBRIP: "{title} {year} {audio_languages} {edition} {hybrid} {repack} {resolution} {service} {type} {audio} {hdr} {video_codec} {group}"
+      REMUX: "{title} {year} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {source} {type} {hdr} {video_codec} {audio} {group}"
+      DISC: "{title} {year} {edition} {repack} {resolution} {source_full} {hdr} {video_codec} {audio} {group}"
+      tv: "{title} {season} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {source} {type} {audio} {hdr} {video_codec} {group}"
+      tv.WEBDL: "{title} {season} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {service} {type} {audio} {hdr} {video_codec} {group}"
+      tv.WEBRIP: "{title} {season} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {service} {type} {audio} {hdr} {video_codec} {group}"
+      tv.REMUX: "{title} {season} {audio_languages} {edition} {hybrid} {repack} {resolution} {format} {source} {type} {hdr} {video_codec} {audio} {group}"
+      tv.DISC: "{title} {season} {edition} {repack} {resolution} {source_full} {hdr} {video_codec} {audio} {group}"
+  # In italiano, senza link ad altri tracker né informazioni già nella scheda
+  # (§11.1). Gli screenshot (almeno 3, obbligatori) due per riga; il
+  # MediaInfo va nel suo campo UNIT3D, non qui.
+  description_template: |
+    {% if screenshot_urls %}[center]{% for url in screenshot_urls %}[url={{ url }}][img=700]{{ url }}[/img][/url]{% if loop.last %}{% elif loop.index is divisibleby 2 %}
+    {% else %} {% endif %}{% endfor %}[/center]{% endif %}
+    {% if notes %}
+    {{ notes }}
+    {% endif %}
+  freeleech:
+    options: []
+    default: 0
+  default_flags:
+    anonymous: false
+    personal_release: false

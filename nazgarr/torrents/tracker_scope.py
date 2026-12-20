@@ -92,6 +92,30 @@ def tracker_torrent_ids(session: Session, tracker: Tracker) -> set[int]:
     return {torrent_id for torrent_id, url in rows if torrent_host(url) in hosts}
 
 
+def tracker_labels_by_torrent(session: Session) -> dict[int, str]:
+    """client_torrent dei client abilitati -> il nome del suo tracker: quello
+    configurato con lo stesso host, se no l'host dell'announce (un tracker
+    non configurato). Per dire dove è in seed un file che il filtro esclude."""
+    labels: dict[str, str] = {}
+    for tracker in session.query(Tracker).order_by(Tracker.id):
+        for url in (tracker.announce_url, tracker.base_url):
+            host = torrent_host(url)
+            if host and host not in labels:
+                labels[host] = tracker.label
+    rows = (
+        session.query(ClientTorrent.id, ClientTorrent.tracker_url)
+        .join(TorrentClient, TorrentClient.id == ClientTorrent.torrent_client_id)
+        .filter(TorrentClient.enabled.is_(True))
+        .all()
+    )
+    result = {}
+    for torrent_id, url in rows:
+        host = torrent_host(url)
+        if host:
+            result[torrent_id] = labels.get(host, host)
+    return result
+
+
 def enabled_torrent_ids(session: Session) -> set[int]:
     """I torrent dei client abilitati: con un filtro, gli unici che esistono."""
     rows = (

@@ -27,7 +27,8 @@ interface Pending {
 // Il menu contestuale delle viste ad albero (Media files e Torrent files),
 // sempre presente su file e cartelle:
 // - upload / reseed, attivo solo per i file orfani di quella vista
-//   (orphanState), altrimenti visibile ma spento con il perché;
+//   (orphanState) e, con un filtro per tracker, per quelli in seed solo su
+//   altri tracker; altrimenti visibile ma spento con il perché;
 // - escludi il file o l'intera cartella, dopo una conferma (nessun file
 //   viene toccato: si aggiunge un pattern a Configuration > Exclusions).
 export function useTreeMenu(orphanState: string): { actions: TreeRowActions; dialog: React.ReactNode } {
@@ -38,7 +39,8 @@ export function useTreeMenu(orphanState: string): { actions: TreeRowActions; dia
   // ridisegna per un dialog aperto o una mutation in corso. Le voci si
   // calcolano solo quando un menu si apre (FileTree, menuFor).
   const actions = useMemo<TreeRowActions>(() => {
-    const isOrphan = (file: TreeFileEntry) => file.state === orphanState && !file.excluded
+    const isOrphan = (file: TreeFileEntry) =>
+      (file.state === orphanState || file.state === 'seeding_elsewhere') && !file.excluded
 
     function fileReason(file: TreeFileEntry): string | null {
       if (file.excluded) return t('library.menu.reasonExcluded')

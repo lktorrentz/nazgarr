@@ -10,16 +10,21 @@ import { cn } from '@/lib/utils'
 
 export type NamingRules = Record<string, unknown> & {
   templates?: Record<string, string>
-  audio_languages?: { style?: string; primary?: string; multi_from?: number }
-  subs_languages?: { style?: string; primary?: string; multi_from?: number }
+  audio_languages?: { style?: string; primary?: string; multi_from?: number; joiner?: string }
+  subs_languages?: { style?: string; primary?: string; multi_from?: number; joiner?: string }
 }
 
 // Un template per tipo di release (le chiavi type_id dei profili); vuoto =
 // usa quello di default.
-// 'tv': il pattern per le serie (di solito senza anno), prima di quelli per tipo.
-const TEMPLATE_KEYS = [
-  'default', 'tv', 'REMUX', 'WEBDL', 'WEBRIP', 'WEBMUX', 'DLMUX', 'ENCODE', 'HDTV', 'DVDRIP', 'BRRIP',
-] as const
+// 'tv': il pattern per le serie (di solito senza anno), prima di quelli per tipo;
+// 'tv.REMUX' e simili: quello delle serie per un tipo, prima di 'tv'.
+const TYPE_KEYS = ['REMUX', 'WEBDL', 'WEBRIP', 'WEBMUX', 'DLMUX', 'ENCODE', 'HDTV', 'DVDRIP', 'BRRIP'] as const
+const TEMPLATE_KEYS = ['default', 'tv', ...TYPE_KEYS, ...TYPE_KEYS.map((key) => `tv.${key}`)]
+
+function templateLabel(key: string): string {
+  if (!key.startsWith('tv.')) return t(`naming.template.${key}`)
+  return t('naming.template.tvType', { type: t(`naming.template.${key.slice(3)}`) })
+}
 // Stesse di nazgarr/upload/naming.py DEFAULT_TYPE_LABELS.
 const DEFAULT_TYPE_LABELS: Record<string, string> = {
   REMUX: 'REMUX', WEBDL: 'WEB-DL', WEBRIP: 'WEBRip', WEBMUX: 'WEBMux', DLMUX: 'DLMux', ENCODE: '', HDTV: 'HDTV',
@@ -207,7 +212,7 @@ export function NamingRulesEditor({
             <div key={key} className="grid gap-1">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor={`template-${key}`} className="text-xs">
-                  {key === 'default' ? t('naming.mainPattern') : t('naming.patternFor', { type: t(`naming.template.${key}`) })}
+                  {key === 'default' ? t('naming.mainPattern') : t('naming.patternFor', { type: templateLabel(key) })}
                 </Label>
                 {key !== 'default' && (
                   <button
@@ -243,7 +248,7 @@ export function NamingRulesEditor({
               <SelectContent>
                 {missingKeys.map((key) => (
                   <SelectItem key={key} value={key}>
-                    {t(`naming.template.${key}`)}
+                    {templateLabel(key)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -308,6 +313,23 @@ export function NamingRulesEditor({
             placeholder="3"
             onChange={(raw) => setLanguages(field, { multi_from: /^\d+$/.test(raw) ? Number(raw) : undefined })}
           />
+          <TextOption
+            label={t('naming.languagesJoiner')}
+            value={value[field]?.joiner ?? ''}
+            placeholder={t('naming.languagesJoinerPlaceholder')}
+            onChange={(joiner) => setLanguages(field, { joiner: joiner || undefined })}
+          />
+          {field === 'audio_languages' && !forFileNames && (
+            <OptionSelect
+              label={t('naming.audioTrack')}
+              value={String(value.audio_track ?? 'default')}
+              options={[
+                { value: 'default', label: t('naming.audioTrackDefault') },
+                { value: 'tracker_language', label: t('naming.audioTrackTrackerLanguage') },
+              ]}
+              onChange={(track) => set({ audio_track: track === 'default' ? null : track })}
+            />
+          )}
         </Group>
       ))}
 
@@ -335,6 +357,7 @@ export function NamingRulesEditor({
         <TextOption label={t('naming.sdrLabel')} value={String(value.sdr_label ?? '')} placeholder="SDR" onChange={(label) => set({ sdr_label: label || null })} />
         <TextOption label={t('naming.separator')} value={String(value.separator ?? ' ')} onChange={(separator) => set({ separator: separator || ' ' })} />
         <TextOption label={t('naming.groupSeparator')} value={String(value.group_separator ?? '-')} onChange={(separator) => set({ group_separator: separator || '-' })} />
+        <TextOption label={t('naming.defaultGroup')} value={String(value.default_group ?? '')} placeholder="NoGroup" onChange={(group) => set({ default_group: group || null })} />
       </Group>
 
       <fieldset className="grid gap-3 rounded-md border p-3">
@@ -345,7 +368,7 @@ export function NamingRulesEditor({
           <Label className="text-xs">{t('naming.typeLabels')}</Label>
           <p className="text-[11px] text-muted-foreground">{t('naming.typeLabelsHelp')}</p>
           <div className="grid gap-2 sm:grid-cols-4">
-            {TEMPLATE_KEYS.filter((key) => key !== 'default' && key !== 'tv').map((key) => (
+            {TYPE_KEYS.map((key) => (
               <TextOption
                 key={key}
                 label={t(`naming.template.${key}`)}

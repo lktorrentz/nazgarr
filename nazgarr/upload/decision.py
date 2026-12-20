@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, object_session
 from nazgarr.core import settings_registry
 from nazgarr.core.models import TrackerUploadProfile, UploadJob, UploadTarget
 from nazgarr.integrations.adapter_factory import TmdbApiKeyMissingError
-from nazgarr.torrents import client_labels
+from nazgarr.torrents import catalog_categories, client_labels
 from nazgarr.upload import dupes as upload_dupes
 from nazgarr.upload import file_names as upload_file_names
 from nazgarr.upload import jobs as upload_jobs
@@ -219,7 +219,9 @@ def propose(session: Session, job: UploadJob) -> None:
         local_title = _local_title(session, job, language, analysis) if language else None
         values = release_values(job, from_name, mediainfo, overrides, rules, local_title)
         target.proposed_name = build_name(rules, values)
-        target.category_id = categories.get(job.content_type or "movie")
+        audio_language = audio_language_check(target.tracker.language, mediainfo)
+        category = catalog_categories.category_key(job.content_type, categories, audio_language)
+        target.category_id = categories.get(category)
         target.type_id = types.get(values.get("type") or "")
         target.resolution_id = resolutions.get(values.get("resolution") or "")
         # Default del profilo sotto quello che c'è già (le scelte fatte alla
@@ -458,6 +460,8 @@ def preview_names(session: Session, rules: dict, tracker_language: str | None = 
     for key in templates:
         if key == "tv":
             names[key] = build_name(rules, series)
+        elif key.startswith("tv."):
+            names[key] = build_name(rules, {**series, "type": key.removeprefix("tv.")})
         else:
             movie = {**values, "content_type": "movie", "season": None, "episode": None}
             names[key] = build_name(rules, {**movie, "type": key if key != "default" else values.get("type")})

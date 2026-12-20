@@ -69,18 +69,38 @@ def test_all_keeps_every_torrent_as_before(db_session, world):
 def test_a_tracker_counts_only_its_torrents_on_enabled_clients(db_session, world):
     itt = str(world["itt"].id)
 
+    # B è in seed solo sul pubblico: per ITT non è orfano, è in seed altrove
+    # (2026-12-20). C solo su un client spento: orfano.
     assert _states(library.media_file_states(db_session, tracker=itt)) == {
-        "A.mkv": "seeding", "B.mkv": "orphan_media", "C.mkv": "orphan_media",
+        "A.mkv": "seeding", "B.mkv": "seeding_elsewhere", "C.mkv": "orphan_media",
     }
     # "configured": lo stesso, il pubblico non conta.
-    assert _states(library.media_file_states(db_session, tracker="configured"))["B.mkv"] == "orphan_media"
+    assert _states(library.media_file_states(db_session, tracker="configured"))["B.mkv"] == "seeding_elsewhere"
 
 
-def test_torrent_view_hides_other_trackers_but_keeps_orphans(db_session, world):
-    rows = _states(library.seed_file_states(db_session, tracker=str(world["itt"].id)))
-    # B è in seed solo sul pubblico e C solo su un client spento: per ITT non ci
-    # sono; l'orfano sì, può diventare un upload per qualunque tracker.
-    assert rows == {"A.mkv": "seeding", "C.mkv": "orphan_torrent", "orphan.mkv": "orphan_torrent"}
+def test_torrent_view_shows_files_seeding_on_other_trackers(db_session, world):
+    rows = library.seed_file_states(db_session, tracker=str(world["itt"].id))
+    # B è in seed solo sul pubblico: compare, con il tracker dove lo è (l'host,
+    # non è configurato). C solo su un client spento: orfano come il file senza torrent.
+    assert _states(rows) == {
+        "A.mkv": "seeding", "B.mkv": "seeding_elsewhere", "C.mkv": "orphan_torrent", "orphan.mkv": "orphan_torrent",
+    }
+    trackers = {r["relative_path"].split("/")[-1]: r["elsewhere_trackers"] for r in rows}
+    assert trackers == {"A.mkv": [], "B.mkv": ["tracker.public.example"], "C.mkv": [], "orphan.mkv": []}
+
+
+def test_seeding_elsewhere_names_a_configured_tracker_by_its_label(db_session, world):
+    db_session.add(Tracker(label="Pubblico", adapter_type="unit3d", base_url="https://tracker.public.example",
+                           api_token="x"))
+    db_session.commit()
+    rows = library.media_file_states(db_session, tracker=str(world["itt"].id))
+    assert {r["relative_path"].split("/")[-1]: r["elsewhere_trackers"] for r in rows}["B.mkv"] == ["Pubblico"]
+
+
+def test_without_a_filter_nothing_is_seeding_elsewhere(db_session, world):
+    states = {*_states(library.seed_file_states(db_session)).values(),
+              *_states(library.media_file_states(db_session)).values()}
+    assert "seeding_elsewhere" not in states
 
 
 def test_health_follows_the_filter(db_session, world):

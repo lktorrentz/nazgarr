@@ -54,4 +54,11 @@ export const naming = {
   'naming.typeLabelsHelp':
     'Per release type, it can contain variables (e.g. "{source} REMUX VU"). Empty field = the default shown in grey.',
   'naming.notWritten': 'not written',
+  'naming.template.tvType': 'series {type}',
+  'naming.languagesJoiner': 'Between languages',
+  'naming.languagesJoinerPlaceholder': 'a space',
+  'naming.audioTrack': 'Codec and channels of {audio}',
+  'naming.audioTrackDefault': 'From the default track',
+  'naming.audioTrackTrackerLanguage': 'From the best track in the tracker language',
+  'naming.defaultGroup': 'Group when there is none',
 } as const

@@ -18,6 +18,8 @@ export const library = {
   'library.stateReview': 'Awaiting approval',
   'library.searchTitlePlaceholder': 'Search by title…',
   'library.stateOrphanTorrent': 'Orphaned',
+  'library.stateSeedingElsewhere': 'On other trackers',
+  'library.seedingElsewhereTitle': 'Not seeding on this tracker, but on:',
   'library.stateIgnored': 'Not imported',
   'library.showExcluded': 'Excluded',
   'library.searchPlaceholder': 'Search by name or path…',
@@ -30,11 +32,13 @@ export const library = {
   'library.hardlink': 'Hardlink',
   'library.duplicate': 'duplicate',
   'library.torrentRightClickHint':
-    'Right-click a file or folder to upload or reseed an orphaned torrent, or to exclude it.',
-  'library.mediaRightClickHint': 'Right-click a file or folder to upload an orphaned file, or to exclude it.',
+    'Right-click a file or folder to upload or reseed an orphaned torrent or one seeding on other trackers, or to exclude it.',
+  'library.mediaRightClickHint':
+    'Right-click a file or folder to upload an orphaned file or one seeding on other trackers, or to exclude it.',
   'library.torrentTouchHint':
-    'Long-press a file or folder, or tap ⋯, to upload or reseed an orphaned torrent, or to exclude it.',
-  'library.mediaTouchHint': 'Long-press a file or folder, or tap ⋯, to upload an orphaned file, or to exclude it.',
+    'Long-press a file or folder, or tap ⋯, to upload or reseed an orphaned torrent or one seeding on other trackers, or to exclude it.',
+  'library.mediaTouchHint':
+    'Long-press a file or folder, or tap ⋯, to upload an orphaned file or one seeding on other trackers, or to exclude it.',
   'library.packSelectShown': 'Pick all shown ({count})',
   'library.packDeselectShown': 'Unpick all shown',
   'library.closeSheet': 'Close',
@@ -47,7 +51,7 @@ export const library = {
   'library.menu.reasonNoDisk': 'Not on a configured disk',
   'library.menu.reasonSeeding': 'Already seeding',
   'library.menu.reasonInClient': 'Already in a torrent client',
-  'library.menu.reasonNotOrphan': 'Only for orphaned files',
+  'library.menu.reasonNotOrphan': 'Only for orphaned files or files seeding on other trackers',
   'library.menu.reasonNoOrphans': 'No orphaned files inside',
   'library.menu.reasonManyDisks': 'Files on more than one disk',
   'library.menu.excludeFileTitle': 'Exclude this file?',

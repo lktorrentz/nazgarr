@@ -10,6 +10,7 @@ const STATUS_OPTIONS: StatusOption[] = [
   { value: 'all', label: t('library.stateAll') },
   { value: 'seeding', label: t('library.stateSeeding') },
   { value: 'ignored', label: t('library.stateIgnored') },
+  { value: 'seeding_elsewhere', label: t('library.stateSeedingElsewhere') },
   { value: 'orphan_torrent', label: t('library.stateOrphanTorrent') },
 ]
 

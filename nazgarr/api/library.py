@@ -44,6 +44,8 @@ class MediaFileState(BaseModel):
     stopped: bool = False  # seeding, ma ogni torrent che lo contiene è fermo nel client
     excluded: bool
     linked_paths: list[str]
+    # state "seeding_elsewhere" (solo con un filtro per tracker): i tracker dove è in seed.
+    elsewhere_trackers: list[str] = []
     # Contenuto a cui appartiene il file (per aprire la scheda di dettaglio),
     # None se il file non ha un'identità (non risolto, nfo, immagini...).
     content_type: str | None = None
@@ -62,6 +64,7 @@ class SeedFileState(BaseModel):
     linked_paths: list[str]
     # Orfano, ma lo stesso file (hardlink) è in seed da questi altri percorsi.
     seeding_copies: list[str] = []
+    elsewhere_trackers: list[str] = []  # come in MediaFileState
     content_type: str | None = None  # dal file in libreria collegato, se c'è
     tmdb_id: int | None = None
 

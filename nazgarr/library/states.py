@@ -27,7 +27,7 @@ from nazgarr.library.duplicates import find_duplicate_media_files
 from nazgarr.library.exclusions import CompiledExclusions
 from nazgarr.library.hardlinks import media_links, seed_copies_by_inode
 from nazgarr.library.scan_state import is_current, latest_scan_by_disk
-from nazgarr.torrents.tracker_scope import enabled_torrent_ids, scoped_torrent_ids
+from nazgarr.torrents.tracker_scope import enabled_torrent_ids, scoped_torrent_ids, tracker_labels_by_torrent
 
 _NO_EXCLUSIONS = CompiledExclusions(patterns=[])
 
@@ -89,6 +89,16 @@ class LibraryData:
     def enabled_torrent_ids(self) -> set[int]:
         return enabled_torrent_ids(self._session)
 
+    @cached_property
+    def trackers_by_seed_file(self) -> dict[int, set[str]]:
+        """seed_file -> i tracker dei torrent (client abilitati) che lo contengono."""
+        labels = tracker_labels_by_torrent(self._session)
+        result: dict[int, set[str]] = {}
+        for torrent_id, seed_file_id, _state in self.tracking_rows:
+            if torrent_id in labels:
+                result.setdefault(seed_file_id, set()).add(labels[torrent_id])
+        return result
+
 
 def _media_file_to_seed_paths(session: Session) -> dict[int, list[str]]:
     """media_file_id -> relative_path di ogni seed_file hardlinkato ad esso
@@ -148,12 +158,30 @@ def media_file_states(
     file è "seeding" solo se è in un torrent di quel tracker. data: i dati già
     letti (LibraryData), per calcolare più filtri senza rileggerli."""
     data = data or LibraryData(session)
-    tracked_seed_file_ids, active_seed_file_ids = _tracked_from(
-        data.tracking_rows, scoped_torrent_ids(session, tracker))
+    scope_ids = scoped_torrent_ids(session, tracker)
+    tracked_seed_file_ids, active_seed_file_ids = _tracked_from(data.tracking_rows, scope_ids)
     links = data.links
     seeding_media_file_ids = {mf_id for mf_id, sfs in links.items() if any(i in tracked_seed_file_ids for i, _ in sfs)}
     active_media_file_ids = {mf_id for mf_id, sfs in links.items() if any(i in active_seed_file_ids for i, _ in sfs)}
     identity = data.identity
+    # Con un filtro, un file in seed solo per altri tracker non è orfano:
+    # "seeding_elsewhere", con i tracker dove lo è (richiesta dell'utente,
+    # 2026-12-20: da lì si parte per caricarlo anche su questo).
+    elsewhere: dict[int, list[str]] = {}
+    if scope_ids is not None:
+        anywhere = _tracked_from(data.tracking_rows, data.enabled_torrent_ids)[0]
+        by_file = data.trackers_by_seed_file
+        for mf_id, sfs in links.items():
+            if mf_id in seeding_media_file_ids:
+                continue
+            ids = [i for i, _ in sfs if i in anywhere]
+            if ids:
+                elsewhere[mf_id] = sorted({label for i in ids for label in by_file.get(i, ())})
+
+    def _media_state(mf_id: int) -> str:
+        if mf_id in seeding_media_file_ids:
+            return "seeding"
+        return "seeding_elsewhere" if mf_id in elsewhere else "orphan_media"
 
     return [
         {
@@ -161,8 +189,9 @@ def media_file_states(
             "disk_id": mf.disk_id,
             "relative_path": mf.relative_path,
             "size_bytes": mf.size_bytes,
-            "state": "seeding" if mf.id in seeding_media_file_ids else "orphan_media",
+            "state": _media_state(mf.id),
             "stopped": mf.id in seeding_media_file_ids and mf.id not in active_media_file_ids,
+            "elsewhere_trackers": elsewhere.get(mf.id, []),
             "excluded": exclusions.is_excluded(mf.relative_path),
             "linked_paths": [path for _i, path in links.get(mf.id, [])],
             "content_type": identity.get(mf.id, (None, None))[0],
@@ -177,10 +206,11 @@ def seed_file_states(
     session: Session, disk_id: int | None = None, exclusions: CompiledExclusions = _NO_EXCLUSIONS,
     tracker: str | None = None, data: LibraryData | None = None,
 ) -> list[dict]:
-    """tracker: con un filtro, solo i file dei torrent di quel tracker, più
-    quelli che non sono in nessun torrent (orfani per qualunque tracker):
-    un file in seed solo per altri tracker non compare. data: come in
-    media_file_states."""
+    """tracker: con un filtro, i file dei torrent di quel tracker sono in
+    seed, quelli che non sono in nessun torrent orfani (per qualunque
+    tracker), e quelli in seed solo per altri tracker "seeding_elsewhere"
+    (prima non comparivano; richiesta dell'utente, 2026-12-20). data: come
+    in media_file_states."""
     data = data or LibraryData(session)
     scope_ids = scoped_torrent_ids(session, tracker)
     directly_tracked, directly_active = _tracked_from(data.tracking_rows, scope_ids)
@@ -214,9 +244,17 @@ def seed_file_states(
         return sorted(path_by_id.get(i) or "" for i in group if i != sf.id and i in directly_tracked)
 
     def _state(sf: SeedFile) -> str:
-        if sf.id not in tracked_seed_file_ids:
-            return "orphan_torrent"
-        return "seeding" if sf.media_file_id is not None else "ignored"
+        if sf.id in tracked_seed_file_ids:
+            return "seeding" if sf.media_file_id is not None else "ignored"
+        return "seeding_elsewhere" if sf.id in tracked_anywhere else "orphan_torrent"
+
+    by_file = data.trackers_by_seed_file if scope_ids is not None else {}
+
+    def _elsewhere_trackers(sf: SeedFile) -> list[str]:
+        if sf.id in tracked_seed_file_ids or sf.id not in tracked_anywhere:
+            return []
+        group = copies.get((sf.disk_id, sf.st_dev, sf.inode), {sf.id})
+        return sorted({label for i in group | {sf.id} for label in by_file.get(i, ())})
 
     return [
         {
@@ -230,11 +268,11 @@ def seed_file_states(
             "excluded": exclusions.is_excluded(sf.relative_path),
             "linked_paths": [media_paths_by_id[sf.media_file_id]] if sf.media_file_id in media_paths_by_id else [],
             "seeding_copies": _seeding_copies(sf),
+            "elsewhere_trackers": _elsewhere_trackers(sf),
             "content_type": identity.get(sf.media_file_id, (None, None))[0],
             "tmdb_id": identity.get(sf.media_file_id, (None, None))[1],
         }
         for sf in rows
-        if sf.id in tracked_seed_file_ids or sf.id not in tracked_anywhere
     ]
 
 
