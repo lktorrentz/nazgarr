@@ -4019,6 +4019,11 @@ export interface components {
             excluded: boolean;
             /** Linked Paths */
             linked_paths: string[];
+            /**
+             * Elsewhere Trackers
+             * @default []
+             */
+            elsewhere_trackers: string[];
             /** Content Type */
             content_type?: string | null;
             /** Tmdb Id */
@@ -5038,6 +5043,11 @@ export interface components {
              * @default []
              */
             seeding_copies: string[];
+            /**
+             * Elsewhere Trackers
+             * @default []
+             */
+            elsewhere_trackers: string[];
             /** Content Type */
             content_type?: string | null;
             /** Tmdb Id */

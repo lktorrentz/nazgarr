@@ -1,16 +1,19 @@
 // Colori degli stati, uguali in tutta l'interfaccia (badge, pallini, card):
 // verde seeding, rosso orfano, viola duplicato, ambra in attesa di
-// approvazione, azzurro ignorato (in seed ma non in libreria), grigio
+// approvazione, azzurro ignorato (in seed ma non in libreria), verde acqua
+// in seed solo su altri tracker (con un filtro per tracker), grigio
 // escluso/non identificato, ardesia fermo nel client o tolto dal client.
 // Unica fonte: nessun componente sceglie da sé.
 export type StatusKey =
-  | 'seeding' | 'orphan' | 'duplicate' | 'review' | 'ignored' | 'excluded' | 'unmatched' | 'failed' | 'stopped'
+  | 'seeding' | 'elsewhere' | 'orphan' | 'duplicate' | 'review' | 'ignored' | 'excluded' | 'unmatched' | 'failed'
+  | 'stopped'
 
 export const STATUS_STYLES: Record<StatusKey, { dot: string; badge: string; gradient: string }> = {
   seeding: {
     dot: 'bg-emerald-500', gradient: 'from-emerald-500/10',
     badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
+  elsewhere: { dot: 'bg-teal-500', gradient: 'from-teal-500/10', badge: 'border-teal-500/40 bg-teal-500/15 text-teal-700 dark:text-teal-300' },
   orphan: { dot: 'bg-red-500', gradient: 'from-red-500/10', badge: 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300' },
   duplicate: {
     dot: 'bg-violet-500', gradient: 'from-violet-500/10',
@@ -59,6 +62,8 @@ export function statusKeyOf(state: string): StatusKey | null {
   switch (state) {
     case 'seeding':
       return 'seeding'
+    case 'seeding_elsewhere':
+      return 'elsewhere'
     case 'orphan_media':
     case 'orphan_torrent':
       return 'orphan'

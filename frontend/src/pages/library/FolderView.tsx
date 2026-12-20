@@ -11,6 +11,7 @@ import { DUPLICATES_STATUS, fileKey, type StatusOption } from '@/lib/library-fil
 const STATUS_OPTIONS: StatusOption[] = [
   { value: 'all', label: t('library.stateAll') },
   { value: 'seeding', label: t('library.stateSeeding') },
+  { value: 'seeding_elsewhere', label: t('library.stateSeedingElsewhere') },
   { value: 'orphan_media', label: t('library.stateOrphanMedia') },
   { value: DUPLICATES_STATUS, label: t('library.stateDuplicates') },
 ]

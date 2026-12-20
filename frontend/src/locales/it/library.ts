@@ -18,6 +18,8 @@ export const library = {
   'library.stateReview': 'In attesa di approvazione',
   'library.searchTitlePlaceholder': 'Cerca per titolo…',
   'library.stateOrphanTorrent': 'Orfani',
+  'library.stateSeedingElsewhere': 'Su altri tracker',
+  'library.seedingElsewhereTitle': 'Non in seed su questo tracker, ma su:',
   'library.stateIgnored': 'Non importati',
   'library.showExcluded': 'Esclusi',
   'library.searchPlaceholder': 'Cerca per nome o percorso…',
@@ -30,12 +32,14 @@ export const library = {
   'library.hardlink': 'Hardlink',
   'library.duplicate': 'duplicato',
   'library.torrentRightClickHint':
-    'Fai clic destro su un file o una cartella per caricare o fare il reseed di un torrent orfano, o per escluderlo.',
-  'library.mediaRightClickHint': 'Fai clic destro su un file o una cartella per caricare un file orfano, o per escluderlo.',
+    'Fai clic destro su un file o una cartella per caricare o fare il reseed di un torrent orfano o in seed su altri tracker, o per escluderlo.',
+  'library.mediaRightClickHint':
+    'Fai clic destro su un file o una cartella per caricare un file orfano o in seed su altri tracker, o per escluderlo.',
   // Su touch non c'è il tasto destro: pressione lunga o il pulsante ⋯ della riga.
   'library.torrentTouchHint':
-    'Tieni premuto un file o una cartella, o tocca ⋯, per caricare o fare il reseed di un torrent orfano, o per escluderlo.',
-  'library.mediaTouchHint': 'Tieni premuto un file o una cartella, o tocca ⋯, per caricare un file orfano, o per escluderlo.',
+    'Tieni premuto un file o una cartella, o tocca ⋯, per caricare o fare il reseed di un torrent orfano o in seed su altri tracker, o per escluderlo.',
+  'library.mediaTouchHint':
+    'Tieni premuto un file o una cartella, o tocca ⋯, per caricare un file orfano o in seed su altri tracker, o per escluderlo.',
   // Su touch non c'è SHIFT+clic: tutti i video mostrati dai filtri in un tocco.
   'library.packSelectShown': 'Scegli tutti i mostrati ({count})',
   'library.packDeselectShown': 'Togli tutti i mostrati',
@@ -49,7 +53,7 @@ export const library = {
   'library.menu.reasonNoDisk': 'Non è su un disco configurato',
   'library.menu.reasonSeeding': 'Già in seed',
   'library.menu.reasonInClient': 'Già in un client torrent',
-  'library.menu.reasonNotOrphan': 'Solo per i file orfani',
+  'library.menu.reasonNotOrphan': 'Solo per i file orfani o in seed su altri tracker',
   'library.menu.reasonNoOrphans': 'Nessun file orfano all’interno',
   'library.menu.reasonManyDisks': 'File su più di un disco',
   'library.menu.excludeFileTitle': 'Escludere questo file?',

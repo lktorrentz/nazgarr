@@ -14,6 +14,8 @@ export interface TreeFileEntry {
   linked_paths: string[]
   // Solo Torrent files: orfano, ma lo stesso file è in seed da questi percorsi.
   seeding_copies?: string[]
+  // Con un filtro per tracker, stato seeding_elsewhere: i tracker dove è in seed.
+  elsewhere_trackers?: string[]
   size_bytes: number
   // Contenuto del file (scheda di dettaglio al clic), assente se il file
   // non ha un'identità: non risolto, nfo, immagini.

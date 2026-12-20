@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 // per l'utente (il lato è già chiaro dalla vista). Colori da status-styles.
 const STATE_LABELS: Record<string, string> = {
   seeding: 'seeding',
+  seeding_elsewhere: 'seeding elsewhere',
   orphan_media: 'orphaned',
   orphan_torrent: 'orphaned',
   ignored: 'not imported',

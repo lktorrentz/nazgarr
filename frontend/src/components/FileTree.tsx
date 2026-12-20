@@ -76,7 +76,24 @@ function FileBadges({ file, duplicate, popover }: { file: TreeFileEntry; duplica
   }
   return (
     <>
-      <StateBadge state={file.state} compact />
+      {file.state === "seeding_elsewhere" && (file.elsewhere_trackers?.length ?? 0) > 0 ? (
+        // Su quali tracker: al passaggio del mouse o al tocco.
+        <InfoPopover
+          handle={popover}
+          content={
+            <div className="grid gap-1">
+              <p>{t("library.seedingElsewhereTitle")}</p>
+              {file.elsewhere_trackers?.map((label) => (
+                <p key={label} className="font-medium">{label}</p>
+              ))}
+            </div>
+          }
+        >
+          <StateBadge state={file.state} compact />
+        </InfoPopover>
+      ) : (
+        <StateBadge state={file.state} compact />
+      )}
       {file.stopped && <StoppedBadge compact />}
       {file.state === "orphan_torrent" && file.linked_paths.length === 0 && (
         // Né in seed né in libreria: nessuna identità, quindi mai cercato
@@ -287,7 +304,8 @@ function hasControls(row: FlatRow, opts: { withMenu: boolean; picking: boolean; 
   const file = row.node.file;
   if (!file) return true;
   return opts.withMenu || opts.pickable || (opts.openable && !opts.picking) || file.linked_paths.length > 0
-    || (!file.excluded && (file.seeding_copies?.length ?? 0) > 0);
+    || (!file.excluded && (file.seeding_copies?.length ?? 0) > 0)
+    || (!file.excluded && (file.elsewhere_trackers?.length ?? 0) > 0);
 }
 
 // memo: FileBrowser si ridisegna a ogni tasto della ricerca (il passaggio
