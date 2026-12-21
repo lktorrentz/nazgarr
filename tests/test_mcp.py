@@ -159,7 +159,13 @@ def test_library_tools_filter_and_count(client, monkeypatch):
         {"id": 3, "disk_id": 1, "relative_path": "Serie/C.mkv", "state": "seeding_elsewhere"},
     ]
 
+    trackers = [{"id": 1, "label": "ITT (ItaTorrents)"}, {"id": 3, "label": "SHR (Share Island)"}]
+    asked = []
+
     async def fake_get(self, path, **params):
+        if path == "/api/trackers":
+            return trackers
+        asked.append(params.get("tracker"))
         return items if path == "/api/library/items" else files
 
     monkeypatch.setattr(mcp_tools.Api, "get", fake_get)
@@ -171,11 +177,45 @@ def test_library_tools_filter_and_count(client, monkeypatch):
     assert [i["tmdb_id"] for i in _json(text)["items"]] == [2]
 
     _, text = _call(client, "list_library_files",
-                    {"path_contains": "film", "state": "seeding_elsewhere", "tracker": "SHRI"}, read)
+                    {"path_contains": "film", "state": "seeding_elsewhere", "tracker": "SHR"}, read)
     found = _json(text)
     assert found["state_counts"] == {"seeding_elsewhere": 1, "orphan_media": 1}
     assert [f["id"] for f in found["files"]] == [1]
     assert found["files"][0]["elsewhere_trackers"] == ["ITT"]
+    assert asked[-1] == "3"
+
+
+def test_the_tracker_filter_takes_an_id_or_a_label(client, monkeypatch):
+    """Le API vogliono l'id e trattano ogni altro valore come "tutti": lo
+    strumento risolve l'etichetta e rifiuta un tracker che non c'è."""
+    trackers = [{"id": 1, "label": "ITT (ItaTorrents)"}, {"id": 3, "label": "SHR (Share Island)"},
+                {"id": 4, "label": "SHR Bis"}]
+    asked = []
+
+    async def fake_get(self, path, **params):
+        if path == "/api/trackers":
+            return trackers
+        asked.append(params.get("tracker"))
+        return []
+
+    monkeypatch.setattr(mcp_tools.Api, "get", fake_get)
+    read = _key(client, "read")
+    for value, expected in (("3", "3"), ("03", "3"), ("SHR (Share Island)", "3"), ("share island", "3"),
+                            ("itatorrents", "1"), ("ITT", "1"), ("shr bis", "4")):
+        is_error, text = _call(client, "list_library_files", {"tracker": value}, read)
+        assert not is_error, (value, text)
+        assert asked[-1] == expected, value
+    is_error, text = _call(client, "search_library", {"tracker": "Share Island"}, read)
+    assert not is_error and asked[-1] == "3"
+
+    calls = len(asked)
+    is_error, text = _call(client, "list_library_files", {"tracker": "nope"}, read)
+    assert is_error and "No tracker matches 'nope'" in text and "3 = SHR (Share Island)" in text
+    is_error, text = _call(client, "search_library", {"tracker": "99"}, read)
+    assert is_error and "No tracker with id 99" in text
+    is_error, text = _call(client, "list_library_files", {"tracker": "SHR"}, read)
+    assert is_error and "more than one tracker" in text
+    assert len(asked) == calls  # nessuna vista senza filtro chiesta alle API
 
 
 def test_long_results_are_shortened():
