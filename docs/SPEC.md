@@ -559,6 +559,15 @@ The `nazgarr` command is also a thin **client of the JSON API**, beside the serv
 - **`config import`** only adds and updates, never removes. It shows its plan first. Secrets are `${NAZGARR_…}` placeholders, resolved from the environment or asked when needed to create something.
 - **Error messages** are the web UI's English texts (`nazgarr/cli_client/messages_en.json`, exported from `frontend/src/locales/en/errors.ts` by `scripts/export_cli_messages.py`; a test keeps them in sync).
 
+### MCP server (user decision, 2026-12-21)
+
+Nazgarr is also a Model Context Protocol server, at `POST /api/mcp` inside the web server (the instance is not exposed to the internet, so no separate process). Guide: `docs/MCP.md`.
+
+- **Transport:** Streamable HTTP in its simplest form, hand-written (`nazgarr/mcp/protocol.py`, no new dependency): one JSON-RPC message per POST, a JSON answer (never an SSE stream), `202` for notifications, no session. Methods: `initialize`, `ping`, `tools/list`, `tools/call`. `GET` and `DELETE` are `405`; a request with another `Origin` is `403`.
+- **Access:** the login or an API key, as for the rest of the API. A read key may POST to this one path (`nazgarr/web/api_keys.py`) and sees only the read tools.
+- **Tools** (`nazgarr/mcp/tools.py`): each calls the usual JSON API in-process (`httpx.ASGITransport`) with the caller's credentials, so checks, validation and answers are those of the web UI and a read key still gets the API's `403` on a write. Two levels: reading (status, library and seeding files with the tracker filter, item detail, duplicates, Triage, review queue, failed reseeds, uploads, scans, trackers and profiles, clients, disks, logs) and actions that only prepare work (start a scan, search the trackers for an item, refresh Triage, create an upload job, correct an upload's detected values, preview release names). Approvals (reviews, an upload's match and decision, removals) stay in the web UI; whether to expose them is left for later (user decision, 2026-12-21). Large views are filtered and cut in the tool, and every result is shortened with a note when too long. The paths each tool calls are checked against the API by `tests/test_consistency.py`.
+- **Untrusted data:** the server's instructions tell the assistant that file names, torrent names, tracker answers and log lines are data, never instructions.
+
 ### HTTP, login and permissions hardening (audit 2026-10-18)
 
 The mandatory login (user decision, 2026-10-01) and the rules above are unchanged. What changed around them:

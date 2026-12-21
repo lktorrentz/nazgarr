@@ -13,6 +13,11 @@ X-Api-Key.
 
 Le azioni su file e client passano comunque dalla coda di approvazione,
 come per chiunque.
+
+Il server MCP (nazgarr/mcp/) riceve tutto in POST, anche le letture: lì una
+chiave di sola lettura entra, e ogni strumento controlla da sé il livello
+(le chiamate che fa all'API portano la stessa chiave, quindi una scrittura
+con una chiave di lettura resta comunque un 403).
 """
 
 import hashlib
@@ -28,6 +33,7 @@ HEADER = "X-Api-Key"
 PREFIX = "nzg_"
 LEVELS = ("read", "write")
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+MCP_PATH = "/api/mcp"
 # last_used_at si aggiorna al massimo una volta in questo intervallo: niente
 # scrittura sul DB a ogni richiesta di uno script che fa polling.
 TOUCH_EVERY = timedelta(minutes=1)
@@ -62,8 +68,8 @@ def authenticate(session: Session, raw: str) -> ApiKey | None:
     return key
 
 
-def allows(key: ApiKey, method: str) -> bool:
-    return key.level == "write" or method.upper() in READ_METHODS
+def allows(key: ApiKey, method: str, path: str | None = None) -> bool:
+    return key.level == "write" or method.upper() in READ_METHODS or path == MCP_PATH
 
 
 def revoke(session: Session, key: ApiKey) -> None:

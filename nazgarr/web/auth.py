@@ -187,9 +187,10 @@ def _api_key(request: Request, session: Session):
     key = api_keys.authenticate(session, raw)
     if key is None:
         raise HTTPException(status_code=401, detail=coded_detail("api_key_invalid"))
-    if not api_keys.allows(key, request.method):
+    if not api_keys.allows(key, request.method, request.url.path):
         raise HTTPException(status_code=403, detail=coded_detail("api_key_read_only"))
     request.state.api_key_id = key.id
+    request.state.api_key_level = key.level
     return key
 
 
