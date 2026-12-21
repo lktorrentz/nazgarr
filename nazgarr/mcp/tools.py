@@ -166,8 +166,9 @@ _CONTENT_TYPES = ("movie", "tv")
 _LIMIT = {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": "Maximum results to return."}
 _TRACKER = {
     "type": "string",
-    "description": "Only this tracker's view: its id or label (see list_trackers). With a tracker, files seeding "
-                   "only on other trackers have state 'seeding_elsewhere'.",
+    "description": "Only this tracker's view: its id, its label or part of it, such as 'SHR' or 'Share Island' "
+                   "(see list_trackers). With a tracker, files seeding only on other trackers have state "
+                   "'seeding_elsewhere'. An unknown or ambiguous tracker is an error.",
 }
 _STATE = {
     "type": "string",
@@ -175,6 +176,34 @@ _STATE = {
                    "Seeding side: seeding, ignored (seeding but not in the library), orphan_torrent, "
                    "seeding_elsewhere.",
 }
+
+
+async def _tracker(api: Api, args: dict) -> str | None:
+    """Il filtro per tracker come id, per le API. Le API vogliono l'id e
+    trattano ogni altro valore come "tutti i tracker" (tracker_scope.normalize):
+    un modello che passasse l'etichetta avrebbe risposte senza filtro, quindi
+    qui un'etichetta (o parte di essa) diventa il suo id, e un tracker che non
+    c'è o che è ambiguo è un errore, mai un filtro ignorato."""
+    value = _str(args, "tracker")
+    if value is None:
+        return None
+    trackers = await api.get("/api/trackers")
+    wanted = _fold(value.strip())
+    if wanted.isascii() and wanted.isdigit():
+        if any(t["id"] == int(wanted) for t in trackers):
+            return str(int(wanted))
+        raise ToolError(f"No tracker with id {value}. Trackers: {_tracker_names(trackers)}")
+    exact = [t for t in trackers if _fold(t.get("label")) == wanted]
+    partial = exact or [t for t in trackers if wanted in _fold(t.get("label"))]
+    if len(partial) == 1:
+        return str(partial[0]["id"])
+    if not partial:
+        raise ToolError(f"No tracker matches '{value}'. Trackers: {_tracker_names(trackers)}")
+    raise ToolError(f"'{value}' matches more than one tracker: {_tracker_names(partial)}. Use its id.")
+
+
+def _tracker_names(trackers: list[dict]) -> str:
+    return ", ".join(f"{t['id']} = {t.get('label')}" for t in trackers) or "none configured"
 
 
 # --- lettura -------------------------------------------------------------------
@@ -195,7 +224,7 @@ async def _library_search(api: Api, args: dict) -> Any:
     state = _str(args, "state")
     year = _int(args, "year")
     limit = _limit(args, 25)
-    items = await api.get("/api/library/items", tracker=_str(args, "tracker"), disk_id=_int(args, "disk_id"))
+    items = await api.get("/api/library/items", tracker=await _tracker(api, args), disk_id=_int(args, "disk_id"))
     found = [
         item for item in items
         if (not query or query in _fold(item.get("title")))
@@ -228,7 +257,7 @@ async def _library_files(api: Api, args: dict) -> Any:
     path_query = _fold(_str(args, "path_contains"))
     limit = _limit(args, 50)
     path = "/api/media-files" if side == "media" else "/api/seed-files"
-    files = await api.get(path, tracker=_str(args, "tracker"), disk_id=_int(args, "disk_id"))
+    files = await api.get(path, tracker=await _tracker(api, args), disk_id=_int(args, "disk_id"))
     in_path = [f for f in files if not path_query or path_query in _fold(f["relative_path"])]
     found = [f for f in in_path if state is None or f["state"] == state]
     return {
@@ -394,7 +423,7 @@ TOOLS: tuple[Tool, ...] = (
              "tracker": _TRACKER,
              "disk_id": {"type": "integer", "description": "Only files on this disk (see list_disks)."},
              "limit": _LIMIT,
-         }, _library_search, (("GET", "/api/library/items"),)),
+         }, _library_search, (("GET", "/api/trackers"), ("GET", "/api/library/items"))),
     Tool("list_library_files", "Library or seeding files",
          "Files of the media library (side=media) or of the seeding folders (side=seed), with their state, "
          "hardlinked paths and, with a tracker filter, the other trackers they seed on. Always returns the "
@@ -407,7 +436,7 @@ TOOLS: tuple[Tool, ...] = (
              "tracker": _TRACKER,
              "disk_id": {"type": "integer"},
              "limit": _LIMIT,
-         }, _library_files, (("GET", "/api/media-files"), ("GET", "/api/seed-files"))),
+         }, _library_files, (("GET", "/api/trackers"), ("GET", "/api/media-files"), ("GET", "/api/seed-files"))),
     Tool("get_library_item", "Library item detail",
          "Everything about one movie or series: files, hardlinks, torrents seeding it and on which "
          "trackers, duplicates, pending reviews.",
