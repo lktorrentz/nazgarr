@@ -126,6 +126,28 @@ def test_every_path_the_cli_calls_exists_in_the_api():
     assert missing == []
 
 
+def test_every_path_the_mcp_tools_call_exists_in_the_api():
+    """Gli strumenti MCP (nazgarr/mcp/tools.py) dichiarano i percorsi che
+    chiamano: come per la CLI, uno rinominato nell'API non deve romperli in
+    silenzio."""
+    from nazgarr.main import app
+    from nazgarr.mcp.tools import TOOLS
+
+    routes = [
+        (method.upper(), re.sub(r"\{[^}]+\}", "x", path))
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+    ]
+
+    def exists(method: str, template: str) -> bool:
+        pattern = re.compile("^" + "[^/]+".join(map(re.escape, template.split("{}"))) + "$")
+        return any(m == method and pattern.match(path) for m, path in routes)
+
+    calls = {call for tool in TOOLS for call in tool.paths}
+    assert len(calls) > 20
+    assert sorted(call for call in calls if not exists(*call)) == []
+
+
 def test_the_cli_and_the_api_agree_on_the_protected_settings():
     """Il CLI chiede la password per cambiare le protezioni; l'API le vieta
     alle API key (nazgarr/core/settings_registry.py)."""

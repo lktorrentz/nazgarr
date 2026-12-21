@@ -250,6 +250,10 @@ Every torrent Nazgarr adds is rechecked by the client. Transmission and rTorrent
 
 Besides running the server, the `nazgarr` command talks to a running instance: log in once with `nazgarr login --url http://HOST:3019`, then check the status, start scans, approve reviews and more from the terminal or a script (`--json`, `--yes`). Inside the container: `docker exec -it nazgarr nazgarr status`. Full guide: [docs/CLI.md](docs/CLI.md).
 
+## AI assistants (MCP)
+
+Nazgarr is also an MCP server: an assistant such as Claude can connect to `http://<host>:3019/api/mcp` with an API key and look at the library, uploads, reviews and logs, or (with a write key) start a scan and prepare uploads. Approvals stay in the web UI. Guide: [docs/MCP.md](docs/MCP.md).
+
 ## API and automation
 
 Everything the UI does goes through a JSON API under `/api`. Its OpenAPI schema is at `http://<host>:3019/openapi.json`, for any OpenAPI viewer or client generator. Scripts authenticate with an API key created in Configuration › API keys. See [docs/SDK.md](docs/SDK.md) for plugins, webhooks and API keys, and [examples/nazgarr-ntfy](examples/nazgarr-ntfy) for a complete plugin.

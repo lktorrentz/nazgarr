@@ -1,4 +1,4 @@
-import { KeyRoundIcon, PlusIcon } from 'lucide-react'
+import { BotIcon, KeyRoundIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -98,6 +98,28 @@ function KeyStatus({ revokedAt }: { revokedAt: ReturnType<typeof when> }) {
     </span>
   ) : (
     <span className="text-emerald-600 dark:text-emerald-400">{t('security.apiKeyActive')}</span>
+  )
+}
+
+// Il server MCP (/api/mcp, nazgarr/mcp/): l'indirizzo da dare a un assistente,
+// con un esempio per Claude Code. La chiave decide cosa può fare.
+function McpHint() {
+  const url = `${window.location.origin}/api/mcp`
+  return (
+    <Card className="mt-4 gap-2 py-4">
+      <CardContent className="grid gap-2 text-sm">
+        <div className="flex items-center gap-2 font-medium">
+          <BotIcon className="size-4" />
+          {t('security.mcpTitle')}
+        </div>
+        <p className="text-muted-foreground">{t('security.mcpDescription')}</p>
+        <code className="rounded bg-muted px-2 py-1 font-mono text-xs break-all">{url}</code>
+        <p className="text-xs text-muted-foreground">{t('security.mcpExample')}</p>
+        <code className="rounded bg-muted px-2 py-1 font-mono text-xs break-all">
+          {`claude mcp add --transport http nazgarr ${url} --header "X-Api-Key: nzg_…"`}
+        </code>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -218,6 +240,7 @@ export function ApiKeysSection() {
           </>
         )}
       </Card>
+      <McpHint />
 
       {/* La chiave appena creata: l'unica volta che si vede. */}
       <OneTimeSecretDialog

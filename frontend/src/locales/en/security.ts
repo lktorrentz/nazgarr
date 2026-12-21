@@ -25,6 +25,10 @@ export const security = {
   'security.apiKeyLevelHelp.read': 'Read only: it can look at everything except secrets, and change nothing.',
   'security.apiKeyLevelHelp.write':
     'It can do what you can once logged in (create jobs, change settings), except managing API keys.',
+  'security.mcpTitle': 'Assistants (MCP)',
+  'security.mcpDescription':
+    'An AI assistant such as Claude can connect to this address with an API key. A read key lets it look at the library, uploads, reviews and logs; a write key also lets it start a scan, search the trackers and prepare uploads. Approvals stay with you, in this interface.',
+  'security.mcpExample': 'For example, in Claude Code:',
   'security.apiKeyCreate': 'Create key',
   'security.apiKeyNeverUsed': 'never used',
   'security.apiKeyRevokedAt': 'revoked {when}',
