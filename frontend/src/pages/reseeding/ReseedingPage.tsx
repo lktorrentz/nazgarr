@@ -411,9 +411,9 @@ function ReviewCard() {
         <CardTitle>{t('misc.review')}</CardTitle>
         {(total > 0 || filtered) && (
           <CardDescription aria-live="polite">
-            {filtered
-              ? t('reseeding.queueFiltered', { count: total, total: queueTotal ?? total })
-              : t('reseeding.queueTotal', { count: total })}
+            {!filtered
+              ? t('reseeding.queueTotal', { count: total })
+              : data && !isPlaceholderData && t('reseeding.queueFiltered', { count: total, total: queueTotal ?? total })}
           </CardDescription>
         )}
         {total > 0 && (

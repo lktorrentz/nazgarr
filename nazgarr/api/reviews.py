@@ -8,7 +8,7 @@ from datetime import datetime
 from itertools import accumulate
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session, object_session, selectinload
 
 from nazgarr.core.errors import CodedError, coded_detail, from_coded_error
@@ -403,6 +403,14 @@ class ApproveAllRequest(BaseModel):
 
     include_below_threshold: bool = False
     filters: QueueFilters | None = None
+
+    @field_validator("filters")
+    @classmethod
+    def _not_empty(cls, value: QueueFilters | None) -> QueueFilters | None:
+        """Tutta la coda si chiede senza filters, mai con dei filtri rimasti vuoti."""
+        if value is not None and not value.active:
+            raise ValueError("filters is empty: leave it out to approve the whole queue")
+        return value
 
 
 @router.get("/approve-all", response_model=ApproveAllStatus)

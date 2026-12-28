@@ -352,3 +352,16 @@ def test_an_unknown_filter_is_refused(client, monkeypatch):
         assert client.post("/api/reviews/approve-all", json=body).status_code == 422, body
     assert client.get("/api/reviews/queue", params={"status": "x"}).status_code == 422
     assert executed == [] and approve_all.current() is None
+
+
+def test_empty_filters_never_mean_the_whole_queue(client, monkeypatch):
+    # Uno script con la ricerca rimasta vuota: tutta la coda solo senza filters.
+    from nazgarr.reseed import approve_all
+
+    executed = _executed_by_approve_all(client, monkeypatch)
+    _review(client, "auto_approved")
+
+    for filters in ({}, {"query": " "}):
+        assert client.post("/api/reviews/approve-all", json={"filters": filters}).status_code == 422, filters
+    assert executed == [] and approve_all.current() is None
+    assert client.post("/api/reviews/approve-all", json={"filters": None}).json()["total"] == 1

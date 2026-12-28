@@ -235,6 +235,21 @@ describe('ReseedingPage queue filters', () => {
     expect(button('Approve filtered').disabled).toBe(true)
   })
 
+  it('gives no count of the results until they are read', () => {
+    render(<ReseedingPage />)
+    isPlaceholderData = true
+    type('matrix')
+    expect(screen.queryByText(/of 1240 results/)).toBeNull()
+    isPlaceholderData = false
+    queueError = new Error('Service Unavailable')
+    try {
+      type('matrix 2')
+      expect(screen.queryByText(/results/)).toBeNull()
+    } finally {
+      queueError = null
+    }
+  })
+
   it('does not approve when the instance did not apply the filters', () => {
     approveAllStatus = { ...(approveAllStatus as object), filtered: undefined }
     render(<ReseedingPage />)
