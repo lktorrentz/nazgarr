@@ -97,7 +97,7 @@ def test_client_labels_of_a_reseed_are_chosen_on_its_review(client):
 _next_tmdb = iter(range(1000, 2000))
 
 
-def _review(client, status="pending", decided_by=None, seed_job=None, verify_status=None):
+def _review(client, status="pending", decided_by=None, seed_job=None, verify_status=None, name="x"):
     from nazgarr.core.models import SeedJob
 
     session = _session(client)
@@ -107,7 +107,7 @@ def _review(client, status="pending", decided_by=None, seed_job=None, verify_sta
         session.add_all([tracker, item])
         session.commit()
         candidate = Candidate(
-            media_item_id=item.id, tracker_id=tracker.id, torrent_id_remote="1", name="x", size_bytes=1,
+            media_item_id=item.id, tracker_id=tracker.id, torrent_id_remote="1", name=name, size_bytes=1,
             source="catalog_search", direction="media_to_torrent", confidence=0.5,
         )
         session.add(candidate)
@@ -285,3 +285,70 @@ def test_only_one_approve_all_at_a_time(client, monkeypatch):
     response = client.post("/api/reviews/approve-all", json={})
     assert response.status_code == 409
     assert response.json()["detail"] == {"code": "approve_all_in_progress", "params": {}}
+
+
+def test_the_queue_is_filtered_before_the_pages(client):
+    wanted = [_review(client, name=f"The.Matrix.{n}.mkv") for n in (1, 2)]
+    _review(client, name="Other.mkv")
+
+    page = client.get("/api/reviews/queue", params={"query": "the matrix", "limit": 1}).json()
+    assert [r["id"] for r in page["items"]] == wanted[:1]
+    assert (page["total"], page["queue_total"], page["next_offset"]) == (2, 3, 1)
+    page = client.get("/api/reviews/queue", params={"query": "the matrix", "limit": 1, "offset": 1}).json()
+    assert [r["id"] for r in page["items"]] == wanted[1:]
+    assert page["next_offset"] is None
+
+    page = client.get("/api/reviews/queue").json()
+    assert (page["total"], page["queue_total"]) == (3, 3)
+
+
+def _executed_by_approve_all(client, monkeypatch):
+    from nazgarr.reseed import approve_all, review
+
+    executed = []
+    monkeypatch.setattr(approve_all, "_current", None)
+    monkeypatch.setattr(review, "_try_execute", lambda session, row, **kw: executed.append(row.id))
+    _no_verification(client)
+    return executed
+
+
+def test_approve_all_takes_only_the_filtered_reviews(client, monkeypatch):
+    executed = _executed_by_approve_all(client, monkeypatch)
+    wanted = _review(client, "auto_approved", name="The.Matrix.mkv")
+    other = _review(client, "auto_approved", name="Other.mkv")
+    _review(client, "pending", name="Other.2.mkv")
+    _review(client, "auto_approved", verify_status="failed", name="Other.3.mkv")
+
+    status = client.get("/api/reviews/approve-all", params={"query": "matrix"}).json()
+    assert (status["recommended"], status["below_threshold"], status["verify_failed"]) == (1, 0, 0)
+    assert status["filtered"] is True
+    assert client.get("/api/reviews/approve-all").json()["filtered"] is False
+
+    response = client.post("/api/reviews/approve-all", json={"filters": {"query": "matrix"}})
+    assert (response.status_code, response.json()["total"]) == (202, 1)
+    assert executed == [wanted]
+    assert _statuses(client, [other]) == [("auto_approved", None)]
+
+
+def test_filtered_approve_all_still_skips_below_threshold(client, monkeypatch):
+    executed = _executed_by_approve_all(client, monkeypatch)
+    below = _review(client, "pending", name="The.Matrix.mkv")
+    body = {"filters": {"query": "matrix"}}
+
+    assert client.post("/api/reviews/approve-all", json=body).json()["total"] == 0
+    assert executed == []
+    client.post("/api/reviews/approve-all", json={**body, "include_below_threshold": True})
+    assert executed == [below]
+
+
+def test_an_unknown_filter_is_refused(client, monkeypatch):
+    # Ignorarlo approverebbe tutta la coda invece dei soli risultati.
+    from nazgarr.reseed import approve_all
+
+    executed = _executed_by_approve_all(client, monkeypatch)
+    _review(client, "auto_approved")
+
+    for body in ({"filters": {"trackr_id": 1}}, {"filter": {}}, {"filters": {"status": "x"}}):
+        assert client.post("/api/reviews/approve-all", json=body).status_code == 422, body
+    assert client.get("/api/reviews/queue", params={"status": "x"}).status_code == 422
+    assert executed == [] and approve_all.current() is None

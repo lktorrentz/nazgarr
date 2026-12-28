@@ -8,7 +8,7 @@ from datetime import datetime
 from itertools import accumulate
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session, object_session, selectinload
 
 from nazgarr.core.errors import CodedError, coded_detail, from_coded_error
@@ -17,6 +17,7 @@ from nazgarr.core.models import Candidate, MatchReview, SeedJob, TorrentClient, 
 from nazgarr.library import seeding
 from nazgarr.reseed import approve_all, exclusive, review
 from nazgarr.reseed.executor import ExecutionError
+from nazgarr.reseed.queue_filters import QueueFilters
 from nazgarr.torrents import client_labels
 from nazgarr.web.deps import get_or_404, get_session
 
@@ -285,7 +286,10 @@ def list_reviews(session: Session = Depends(get_session)):
 
 class ReviewQueuePage(BaseModel):
     items: list[ReviewResponse]
-    total: int  # review in coda, tutte
+    total: int  # review che passano i filtri; senza filtri, tutte
+    # Review in coda, tutte. Un'istanza più vecchia non la dà, e ignora i
+    # filtri: la pagina lo capisce da qui e non li offre.
+    queue_total: int | None = None
     offset: int
     next_offset: int | None  # None = finite
 
@@ -295,13 +299,14 @@ QUEUE_PAGE_MAX = 500
 
 @router.get("/queue", response_model=ReviewQueuePage)
 def review_queue(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=QUEUE_PAGE_MAX),
-                 session: Session = Depends(get_session)):
+                 filters: QueueFilters = Depends(), session: Session = Depends(get_session)):
     """La coda a pagine (audit 2026-10-18: prima sempre tutta, ricalcolata
     dopo ogni decisione). Una pagina finisce sempre alla fine di un gruppo
     (gli episodi singoli di una stagione, review.queue_groups), anche se
     supera limit: la riga di una stagione non resta mai a metà fra due
-    pagine. La pagina dopo parte da next_offset."""
-    groups = review.queue_groups(session)
+    pagine. La pagina dopo parte da next_offset. I filtri valgono su tutta la
+    coda, prima di tagliare le pagine."""
+    groups = review.queue_groups(session, filters)
     ends = list(accumulate(len(group) for group in groups))
     total = ends[-1] if ends else 0
     ids = [review_id for group in groups for review_id in group]
@@ -309,7 +314,8 @@ def review_queue(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=
     end = ends[bisect_left(ends, wanted)] if wanted > offset else offset
     return ReviewQueuePage(
         items=ReviewResponse.many(session, review.load_reviews(session, ids[offset:end])),
-        total=total, offset=offset, next_offset=end if end < total else None,
+        total=total, queue_total=review.count_ready_for_review(session) if filters.active else total,
+        offset=offset, next_offset=end if end < total else None,
     )
 
 
@@ -385,20 +391,28 @@ class ApproveAllStatus(BaseModel):
     below_threshold: int
     verify_failed: int  # controllo completo già fallito: restano in coda
     verify_before_execute: bool
+    # I numeri sono dei soli risultati filtrati: la pagina non approva con un
+    # filtro se l'istanza non dice di averlo applicato.
+    filtered: bool = False
     batch: ApproveAllBatchResponse | None
 
 
 class ApproveAllRequest(BaseModel):
+    # Un campo sconosciuto è un errore: un filtro ignorato approverebbe tutta la coda.
+    model_config = ConfigDict(extra="forbid")
+
     include_below_threshold: bool = False
+    filters: QueueFilters | None = None
 
 
 @router.get("/approve-all", response_model=ApproveAllStatus)
-def approve_all_status(session: Session = Depends(get_session)):
-    counts = approve_all.counts(session)
+def approve_all_status(filters: QueueFilters = Depends(), session: Session = Depends(get_session)):
+    counts = approve_all.counts(session, filters)
     batch = approve_all.current()
     return ApproveAllStatus(
         recommended=counts.recommended, below_threshold=counts.below_threshold,
         verify_failed=counts.verify_failed, verify_before_execute=review.verify_before_execute_enabled(session),
+        filtered=filters.active,
         batch=ApproveAllBatchResponse.from_batch(batch) if batch else None,
     )
 
@@ -408,8 +422,9 @@ def approve_all_reviews(body: ApproveAllRequest, request: Request, background_ta
                         session: Session = Depends(get_session)):
     """Approva in background le consigliate in coda, e con
     include_below_threshold anche quelle sotto soglia, come dal pulsante di
-    ognuna (nazgarr/reseed/approve_all.py). L'avanzamento in GET."""
-    ids = approve_all.selected_ids(session, body.include_below_threshold)
+    ognuna (nazgarr/reseed/approve_all.py); con filters solo i risultati
+    filtrati. L'avanzamento in GET."""
+    ids = approve_all.selected_ids(session, body.include_below_threshold, body.filters)
     try:
         batch = approve_all.start(ids, verify=review.verify_before_execute_enabled(session))
     except approve_all.InProgress as exc:

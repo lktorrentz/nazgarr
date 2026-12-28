@@ -8,6 +8,8 @@ subito. È un clic dell'utente dopo una conferma con i numeri, mai
 un'esecuzione automatica: quella resta l'impostazione a parte, spenta di
 default.
 
+Con i filtri della pagina accesi (issue #44) prende solo le review che passano.
+
 Di default solo le consigliate (sopra soglia, auto_approved); quelle sotto
 soglia solo se l'utente le include. Restano fuori quelle già in verifica e
 quelle il cui controllo completo è già fallito: ripeterlo darebbe lo stesso
@@ -32,6 +34,7 @@ from sqlalchemy.orm import Session
 from nazgarr.core.logs import safe_error
 from nazgarr.core.models import MatchReview
 from nazgarr.reseed import review
+from nazgarr.reseed.queue_filters import QueueFilters
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +56,13 @@ def _ready(session: Session):
     )
 
 
-def counts(session: Session) -> Counts:
+def counts(session: Session, filters: QueueFilters | None = None) -> Counts:
+    shown = None
+    if filters is not None and filters.active:
+        shown = {review_id for group in review.queue_groups(session, filters) for review_id in group}
     recommended = below = failed = 0
-    for _id, status, verify_status in _ready(session):
-        if verify_status == "verifying":
+    for review_id, status, verify_status in _ready(session):
+        if verify_status == "verifying" or (shown is not None and review_id not in shown):
             continue
         if verify_status == "failed":
             failed += 1
@@ -67,7 +73,7 @@ def counts(session: Session) -> Counts:
     return Counts(recommended=recommended, below_threshold=below, verify_failed=failed)
 
 
-def selected_ids(session: Session, include_below_threshold: bool) -> list[int]:
+def selected_ids(session: Session, include_below_threshold: bool, filters: QueueFilters | None = None) -> list[int]:
     """Gli id da approvare, nell'ordine della coda (review.queue_groups):
     i controlli completi partono in quell'ordine, prima quello che la
     pagina mostra in alto."""
@@ -75,7 +81,8 @@ def selected_ids(session: Session, include_below_threshold: bool) -> list[int]:
         review_id for review_id, status, verify_status in _ready(session)
         if verify_status not in ("verifying", "failed") and (status == RECOMMENDED or include_below_threshold)
     }
-    return [review_id for group in review.queue_groups(session) for review_id in group if review_id in wanted]
+    return [review_id for group in review.queue_groups(session, filters) for review_id in group
+            if review_id in wanted]
 
 
 @dataclass

@@ -123,12 +123,12 @@ def test_a_page_never_splits_the_episodes_of_a_season(db_session):
     episodes = [library.review(tmdb_id=1399, season=1, episode=e) for e in (3, 1, 2)]
     other = library.review()
 
-    first = api.review_queue(offset=0, limit=2, session=db_session)
+    first = api.review_queue(offset=0, limit=2, filters=QueueFilters(), session=db_session)
     # La stagione comincia nella prima pagina: ci sta tutta, oltre il limite.
     assert [r.id for r in first.items] == [movie.id, episodes[1].id, episodes[2].id, episodes[0].id]
     assert (first.total, first.next_offset) == (5, 4)
 
-    second = api.review_queue(offset=first.next_offset, limit=2, session=db_session)
+    second = api.review_queue(offset=first.next_offset, limit=2, filters=QueueFilters(), session=db_session)
     assert [r.id for r in second.items] == [other.id]
     assert second.next_offset is None
 
