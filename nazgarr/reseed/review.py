@@ -63,6 +63,7 @@ from nazgarr.library.seeding import (
     pack_and_singles_enabled,
     seeding_formats,
     seeding_media_file_ids,
+    seeding_on_many,
     torrent_format,
 )
 from nazgarr.reseed import full_check
@@ -79,6 +80,7 @@ from nazgarr.reseed.executor import (
     review_of,
     seen_in_client,
 )
+from nazgarr.reseed.queue_filters import QueueFilters, matches_text
 from nazgarr.torrents import client_labels
 from nazgarr.upload.jobs import SEED_RECHECK_PENDING
 
@@ -1105,28 +1107,59 @@ def list_ready_for_review(session: Session) -> list[MatchReview]:
         session.query(MatchReview).filter(MatchReview.status.in_(READY_FOR_DECISION_STATUSES))).all()
 
 
-def queue_groups(session: Session) -> list[list[int]]:
+def _matches(filters: QueueFilters, row) -> bool:
+    """Tutti i filtri tranne cross_seed, che si legge una volta per tutte le righe."""
+    return (
+        (not (filters.query and filters.query.strip()) or matches_text(filters.query, row.title, row.name))
+        and filters.tracker_id in (None, row.tracker_id)
+        and filters.content_type in (None, row.content_type)
+        and (filters.status is None or (filters.status == "recommended") == (row.status == "auto_approved"))
+        and filters.format in (None, torrent_format(row.videos or 0))
+    )
+
+
+def _filter_rows(session: Session, filters: QueueFilters, rows: list) -> list:
+    rows = [row for row in rows if _matches(filters, row)]
+    if filters.cross_seed is None:
+        return rows
+    # Come il badge della pagina: in seed sul tracker della proposta è il
+    # secondo formato (pack e singoli), non un cross-seed.
+    seeding_on = seeding_on_many(session, sorted({row.media_file_id for row in rows if row.media_file_id}))
+    labels = dict(session.query(Tracker.id, Tracker.label).all())
+    return [
+        row for row in rows
+        if bool(set(seeding_on.get(row.media_file_id, ())) - {labels.get(row.tracker_id)}) == filters.cross_seed
+    ]
+
+
+def queue_groups(session: Session, filters: QueueFilters | None = None) -> list[list[int]]:
     """Gli id delle review in coda, nell'ordine della coda e a gruppi come li
     mostra la pagina Reseeding (frontend/src/lib/reviewGroups.ts): gli
     episodi singoli della stessa stagione, dello stesso tracker e direzione,
     insieme, in ordine di episodio; ogni altra review da sola. I gruppi
     nell'ordine della loro prima review. Una query leggera per tutta la
-    coda: le pagine si tagliano fra un gruppo e l'altro, mai dentro."""
+    coda: le pagine si tagliano fra un gruppo e l'altro, mai dentro. Con
+    filters solo le review che passano, anche dentro una stagione."""
     videos = (
         select(func.count(CandidateFile.id))
         .where(CandidateFile.candidate_id == Candidate.id, CandidateFile.is_video.is_(True))
         .scalar_subquery()
+        .label("videos")
     )
     rows = without_seed_job(
         session.query(MatchReview.id, Candidate.direction, Candidate.tracker_id, MediaItem.tmdb_id,
-                      MediaItem.season_number, MediaItem.episode_number, videos)
+                      MediaItem.season_number, MediaItem.episode_number, videos,
+                      MatchReview.status, MatchReview.media_file_id, Candidate.name,
+                      MediaItem.title, MediaItem.content_type)
         .join(Candidate, Candidate.id == MatchReview.candidate_id)
         .outerjoin(MediaItem, MediaItem.id == Candidate.media_item_id)
         .filter(MatchReview.status.in_(READY_FOR_DECISION_STATUSES))
     ).order_by(MatchReview.id).all()
+    if filters is not None and filters.active:
+        rows = _filter_rows(session, filters, rows)
     seasons: dict[tuple, list[tuple[int, int]]] = {}
     groups: list[list[tuple[int, int]]] = []
-    for review_id, direction, tracker_id, tmdb_id, season, episode, video_count in rows:
+    for review_id, direction, tracker_id, tmdb_id, season, episode, video_count, *_filtered_by in rows:
         single_episode = (torrent_format(video_count or 0) == SINGLE and tmdb_id is not None
                           and season is not None and episode is not None)
         key = (direction, tracker_id, tmdb_id, season) if single_episode else None
