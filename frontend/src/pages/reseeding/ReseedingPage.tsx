@@ -30,11 +30,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroupItem, ToggleGroupSingle } from '@/components/ui/toggle-group'
 import { t } from '@/lib/i18n'
 import { formatBytes } from '@/lib/library-filters'
+import { activeFilters, hasFilters, type ReviewFilters } from '@/lib/reviewFilters'
 import { episodeRanges, groupBySeason, seasonLabel } from '@/lib/reviewGroups'
 import { scrollRoot } from '@/lib/scrollRoot'
 import { parseApiDate, relativeFromNow } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { useDebounced } from '@/lib/useDebounced'
 import { ApproveAllButton } from '@/pages/reseeding/ApproveAllButton'
+import { ReviewFilterBar } from '@/pages/reseeding/ReviewFilterBar'
 
 type Review = Schemas['ReviewResponse']
 type Layout = NonNullable<Review['layout']>
@@ -382,13 +385,21 @@ function NextPageSentinel({ onVisible }: { onVisible: () => void }) {
 }
 
 function ReviewCard() {
+  // Quelli scelti, e quelli applicati: la ricerca aspetta che si smetta di scrivere.
+  const [filters, setFilters] = useState<ReviewFilters>({})
+  const query = useDebounced(filters.query ?? '', 300)
+  const applied = useMemo(() => activeFilters({ ...filters, query }), [filters, query])
+  const filtered = hasFilters(applied)
   // A pagine dal server, altre scorrendo: una prima run su una libreria
   // grande può lasciare migliaia di review in coda. Dopo un'approvazione si
   // ricaricano solo le pagine già lette, e chi ha scorso resta dov'era.
-  const { data, isPending, isSuccess, isError, error, isFetching, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useReviewQueue()
+  const { data, isPending, isSuccess, isError, error, isFetching, refetch, hasNextPage, isFetchingNextPage, fetchNextPage,
+    isPlaceholderData } = useReviewQueue(applied)
   const reviews = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? 0
+  // Manca su un'istanza più vecchia, che ignorerebbe i filtri: lì niente barra.
+  const queueTotal = data?.pages[0]?.queue_total
+  const searching = (filters.query ?? '').trim() !== query.trim() || isPlaceholderData
   const groups = useMemo(() => groupBySeason(reviews), [reviews])
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
@@ -398,14 +409,21 @@ function ReviewCard() {
     <Card data-tour="views.review">
       <CardHeader>
         <CardTitle>{t('misc.review')}</CardTitle>
-        {total > 0 && <CardDescription>{t('reseeding.queueTotal', { count: total })}</CardDescription>}
+        {(total > 0 || filtered) && (
+          <CardDescription aria-live="polite">
+            {filtered
+              ? t('reseeding.queueFiltered', { count: total, total: queueTotal ?? total })
+              : t('reseeding.queueTotal', { count: total })}
+          </CardDescription>
+        )}
         {total > 0 && (
           <CardAction>
-            <ApproveAllButton />
+            <ApproveAllButton filters={applied} disabled={searching} />
           </CardAction>
         )}
       </CardHeader>
       <CardContent className="p-0">
+        {(hasFilters(filters) || filtered || (queueTotal ?? 0) > 0) && <ReviewFilterBar filters={filters} onChange={setFilters} />}
         {isPending && <p className="p-3 text-sm text-muted-foreground">{t('common.loading')}</p>}
         {groups.map((group) =>
           group.length > 1 ? (
@@ -428,7 +446,7 @@ function ReviewCard() {
           </div>
         )}
         {isSuccess && reviews.length === 0 && (
-          <p className="p-3 text-sm text-muted-foreground">{t('reseeding.noPendingReviews')}</p>
+          <p className="p-3 text-sm text-muted-foreground">{t(filtered ? 'reseeding.noFilteredReviews' : 'reseeding.noPendingReviews')}</p>
         )}
       </CardContent>
     </Card>
