@@ -4,10 +4,13 @@
 MediaInfo riconosce il Dolby Vision dal record di configurazione che il
 contenitore dichiara (dvcC/dvvC). Un file con l'RPU in ogni fotogramma ma
 senza quel record, ad esempio tagliato o rimuxato da uno strumento che non
-lo riscrive, risulta solo HDR10 o HDR10+ (MediaArea/MediaInfo #1312), e il
-nome della release perderebbe "DV" e il suo profilo. ffprobe invece legge
-il primo fotogramma e vi trova l'RPU, come fanno dovi_tool e gli script di
-rename per ITT.
+lo riscrive, risulta solo HDR10 o HDR10+ (MediaArea/MediaInfo #1312).
+ffprobe invece legge il primo fotogramma e vi trova l'RPU, come fa dovi_tool.
+
+Il nome segue quello che il file dichiara (decisione dell'utente,
+2026-12-29): con una base HDR10 resta HDR, perché i player lo riproducono
+così e il MediaInfo del tracker dice così, e l'utente ne è solo avvisato.
+Senza una base HDR10 (il profilo 5) è DV: non c'è altro da scrivere.
 
 Solo come ripiego: si chiama ffprobe soltanto se MediaInfo non ha trovato
 il Dolby Vision e il video può averlo (HEVC, AVC o AV1 a 10 bit o più).
@@ -19,6 +22,8 @@ import json
 import logging
 import shutil
 import subprocess
+
+from nazgarr.upload.naming import mi_hdr
 
 logger = logging.getLogger(__name__)
 
@@ -91,21 +96,31 @@ def may_have_dolby_vision(video: dict | None) -> bool:
     return str(video.get("format") or "").upper() in _DV_CODECS and (video.get("bit_depth") or 0) >= 10
 
 
-def complete(summary: dict | None, path: str) -> bool:
-    """Aggiunge al riepilogo di MediaInfo il Dolby Vision trovato nel flusso,
-    nella stessa forma in cui lo scrive MediaInfo ("Dolby Vision, ..." in
-    hdr_format, "dvhe.0N" nel profilo), così i nomi lo leggono come sempre.
-    True se l'ha aggiunto."""
+def _has_hdr10_base(video: dict, profile: int | None) -> bool:
+    """Quello che MediaInfo ha visto è HDR10 o HDR10+. Mai per il profilo 5,
+    che non ha un'immagine HDR10 anche se il video dichiara PQ."""
+    return profile != 5 and bool({"HDR", "HDR10+"} & set((mi_hdr(video) or "").split()))
+
+
+def complete(summary: dict | None, path: str, *, always: bool = False) -> dict | None:
+    """Cerca nel flusso il Dolby Vision che MediaInfo non ha visto; None se
+    non c'è, se no {"profile": int | None, "named": bool}. named: è entrato
+    nel riepilogo, nella stessa forma in cui lo scrive MediaInfo ("Dolby
+    Vision, ..." in hdr_format, "dvhe.0N" nel profilo), così i nomi lo
+    leggono come sempre. Con una base HDR10 non entra, se non con always
+    (il confronto fra gli episodi di un pack)."""
     video = (summary or {}).get("video")
     if not may_have_dolby_vision(video):
-        return False
+        return None
     found = probe(path)
     if found is None:
-        return False
+        return None
+    video["dolby_vision_from_stream"] = True
+    if not always and _has_hdr10_base(video, found["profile"]):
+        return {**found, "named": False}
     previous = video.get("hdr_format")
     video["hdr_format"] = "Dolby Vision" + (f", {previous}" if previous else "")
     if found["profile"] is not None:
         video["hdr_format_profile"] = f"dvhe.{found['profile']:02d}" + (
             f" / {video['hdr_format_profile']}" if video.get("hdr_format_profile") else "")
-    video["dolby_vision_from_stream"] = True
-    return True
+    return {**found, "named": True}

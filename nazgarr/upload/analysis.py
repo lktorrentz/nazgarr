@@ -50,7 +50,6 @@ from nazgarr.upload import jobs as upload_jobs
 from nazgarr.upload import naming as upload_naming
 from nazgarr.upload import pack as upload_pack
 from nazgarr.upload.dupes import SourceSummary, check
-from nazgarr.upload.naming import dv_profile
 
 logger = logging.getLogger(__name__)
 
@@ -485,10 +484,11 @@ def handle(session: Session, job: UploadJob, worker) -> None:
     # Riepilogo strutturato: anteprima MediaInfo e segnaposto del nome.
     mediainfo_summary = mediainfo_util.extract_summary(main_video)
     # Il Dolby Vision che il contenitore non dichiara, letto dal flusso
-    # (nazgarr/upload/dovi_probe.py): solo se MediaInfo non l'ha visto.
-    if dovi_probe.complete(mediainfo_summary, main_video):
-        upload_jobs.log_event(session, job, "dolby_vision_from_stream", level="warning",
-                              profile=dv_profile(mediainfo_summary["video"]) or "?")
+    # (nazgarr/upload/dovi_probe.py): solo se MediaInfo non l'ha visto. Con
+    # una base HDR10 il nome resta HDR e l'evento lo dice.
+    if dovi := dovi_probe.complete(mediainfo_summary, main_video):
+        code = "dolby_vision_from_stream" if dovi["named"] else "dolby_vision_undeclared"
+        upload_jobs.log_event(session, job, code, level="warning", profile=dovi["profile"] or "?")
 
     job.stage = "local"
     session.commit()
