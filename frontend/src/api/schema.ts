@@ -1208,7 +1208,8 @@ export interface paths {
          *     dopo ogni decisione). Una pagina finisce sempre alla fine di un gruppo
          *     (gli episodi singoli di una stagione, review.queue_groups), anche se
          *     supera limit: la riga di una stagione non resta mai a metà fra due
-         *     pagine. La pagina dopo parte da next_offset.
+         *     pagine. La pagina dopo parte da next_offset. I filtri valgono su tutta la
+         *     coda, prima di tagliare le pagine.
          */
         get: operations["review_queue_api_reviews_queue_get"];
         put?: never;
@@ -1293,7 +1294,8 @@ export interface paths {
          * Approve All Reviews
          * @description Approva in background le consigliate in coda, e con
          *     include_below_threshold anche quelle sotto soglia, come dal pulsante di
-         *     ognuna (nazgarr/reseed/approve_all.py). L'avanzamento in GET.
+         *     ognuna (nazgarr/reseed/approve_all.py); con filters solo i risultati
+         *     filtrati. L'avanzamento in GET.
          */
         post: operations["approve_all_reviews_api_reviews_approve_all_post"];
         delete?: never;
@@ -2882,6 +2884,7 @@ export interface components {
              * @default false
              */
             include_below_threshold: boolean;
+            filters?: components["schemas"]["QueueFilters"] | null;
         };
         /**
          * ApproveAllStatus
@@ -2897,6 +2900,11 @@ export interface components {
             verify_failed: number;
             /** Verify Before Execute */
             verify_before_execute: boolean;
+            /**
+             * Filtered
+             * @default false
+             */
+            filtered: boolean;
             batch: components["schemas"]["ApproveAllBatchResponse"] | null;
         };
         /** ArrHookResponse */
@@ -4595,6 +4603,25 @@ export interface components {
             /** Adapters */
             adapters: components["schemas"]["AdapterResponse"][];
         };
+        /**
+         * QueueFilters
+         * @description Tutti insieme (AND); None = quel filtro è spento. Un nome sconosciuto è
+         *     un errore: ignorarlo farebbe approvare più di quanto chiesto.
+         */
+        QueueFilters: {
+            /** Query */
+            query?: string | null;
+            /** Tracker Id */
+            tracker_id?: number | null;
+            /** Content Type */
+            content_type?: ("movie" | "tv") | null;
+            /** Status */
+            status?: ("recommended" | "below_threshold") | null;
+            /** Format */
+            format?: ("pack" | "single") | null;
+            /** Cross Seed */
+            cross_seed?: boolean | null;
+        };
         /** QueueOrderRequest */
         QueueOrderRequest: {
             /** Job Ids */
@@ -4855,6 +4882,8 @@ export interface components {
             items: components["schemas"]["ReviewResponse"][];
             /** Total */
             total: number;
+            /** Queue Total */
+            queue_total?: number | null;
             /** Offset */
             offset: number;
             /** Next Offset */
@@ -8946,6 +8975,12 @@ export interface operations {
             query?: {
                 offset?: number;
                 limit?: number;
+                query?: string | null;
+                tracker_id?: number | null;
+                content_type?: ("movie" | "tv") | null;
+                status?: ("recommended" | "below_threshold") | null;
+                format?: ("pack" | "single") | null;
+                cross_seed?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -9072,7 +9107,14 @@ export interface operations {
     };
     approve_all_status_api_reviews_approve_all_get: {
         parameters: {
-            query?: never;
+            query?: {
+                query?: string | null;
+                tracker_id?: number | null;
+                content_type?: ("movie" | "tv") | null;
+                status?: ("recommended" | "below_threshold") | null;
+                format?: ("pack" | "single") | null;
+                cross_seed?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9086,6 +9128,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApproveAllStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

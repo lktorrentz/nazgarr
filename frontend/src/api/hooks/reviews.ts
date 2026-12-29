@@ -1,7 +1,8 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas, unwrap } from '@/api/client'
 import { type Activity, pushActivity, updateActivity } from '@/lib/activity'
+import { hasFilters, type ReviewFilters } from '@/lib/reviewFilters'
 import { trackVerification } from '@/lib/verification'
 import { t } from '@/lib/i18n'
 
@@ -12,14 +13,16 @@ export const REVIEW_QUEUE_PAGE = 100
 // La coda a pagine (audit 2026-10-18: prima sempre tutta, con il server che la
 // ricalcolava intera dopo ogni decisione). Dopo un'approvazione TanStack
 // ricarica le pagine già lette una dopo l'altra, ognuna da dove finisce la
-// precedente appena ricaricata: niente righe doppie o saltate.
-export function useReviewQueue() {
+// precedente appena ricaricata: niente righe doppie o saltate. Cambiando i
+// filtri resta l'elenco di prima (isPlaceholderData) finché arriva il nuovo.
+export function useReviewQueue(filters: ReviewFilters) {
   return useInfiniteQuery({
-    queryKey: ['reviews', 'queue'],
+    queryKey: ['reviews', 'queue', filters],
     queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/api/reviews/queue', { params: { query: { offset: pageParam, limit: REVIEW_QUEUE_PAGE } } })),
+      unwrap(api.GET('/api/reviews/queue', { params: { query: { ...filters, offset: pageParam, limit: REVIEW_QUEUE_PAGE } } })),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -195,11 +198,11 @@ export function useSetReviewClientLabels(reviewId: number) {
 
 // "Approva tutti" in cima alla coda (2026-11-22): quante review prenderebbe
 // adesso e l'ultimo giro. Letto all'apertura della conferma, sempre fresco:
-// i numeri sono quelli che l'utente approva.
-export function useApproveAllStatus(enabled: boolean) {
+// i numeri sono quelli che l'utente approva, dei soli risultati con un filtro.
+export function useApproveAllStatus(enabled: boolean, filters: ReviewFilters) {
   return useQuery({
-    queryKey: ['reviews', 'approve-all'],
-    queryFn: () => unwrap(api.GET('/api/reviews/approve-all')),
+    queryKey: ['reviews', 'approve-all', filters],
+    queryFn: () => unwrap(api.GET('/api/reviews/approve-all', { params: { query: filters } })),
     enabled,
     staleTime: 0,
   })
@@ -230,11 +233,13 @@ function approveAllOutcome(batch: ApproveAllBatch): Partial<Omit<Activity, 'id' 
 export function useApproveAll() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (includeBelowThreshold: boolean) => {
+    mutationFn: async ({ includeBelowThreshold, filters }: { includeBelowThreshold: boolean; filters: ReviewFilters }) => {
       const activityId = pushActivity({ status: 'running', title: t('activity.approvingAll') })
       try {
         let batch = await unwrap(
-          api.POST('/api/reviews/approve-all', { body: { include_below_threshold: includeBelowThreshold } }),
+          api.POST('/api/reviews/approve-all', {
+            body: { include_below_threshold: includeBelowThreshold, ...(hasFilters(filters) && { filters }) },
+          }),
         )
         // I controlli completi appena messi in coda: il watcher li segue.
         queryClient.invalidateQueries({ queryKey: ['full-checks', 'all'] })

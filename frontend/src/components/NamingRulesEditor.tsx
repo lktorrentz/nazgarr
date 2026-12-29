@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { useNamingPreview, type NamingPreview } from '@/api/hooks/trackers'
 import { Input } from '@/components/ui/input'
@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { t } from '@/lib/i18n'
+import { useDebounced } from '@/lib/useDebounced'
 import { cn } from '@/lib/utils'
 
 export type NamingRules = Record<string, unknown> & {
@@ -36,15 +37,6 @@ const VARIABLE_NAMES = [
   'service', 'video_codec', 'hdr', 'hdr_full', 'bit_depth', 'audio', 'audio_codec', 'audio_channels', 'audio_atmos',
   'audio_all', 'audio_languages', 'subs_languages', 'subs', 'group',
 ]
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return debounced
-}
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
