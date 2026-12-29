@@ -126,3 +126,37 @@ def test_foreign_movie_category_for_a_movie_without_italian_audio():
     # Un film in Foreign Movie non è "dell'altro tipo" nel dupe check, una serie sì.
     assert not other_content_type(28, "movie", categories)
     assert other_content_type(28, "tv", categories)
+
+
+@pytest.mark.parametrize(("release", "expected"), [
+    ("Blade.Runner.1982.The.Final.Cut.1080p.BluRay.x264-GRP",
+     "Blade Runner 1982 ITA - ENG The Final Cut 1080p BluRay x264-GRP"),
+    ("Blade.Runner.The.Final.Cut.1982.1080p.BluRay.x264-GRP",
+     "Blade Runner 1982 ITA - ENG The Final Cut 1080p BluRay x264-GRP"),
+    ("Blade.Runner.1982.Final.Cut.Remastered.1080p.BluRay.x264-GRP",
+     "Blade Runner 1982 ITA - ENG Final Cut Remastered 1080p BluRay x264-GRP"),
+    ("Blade.Runner.1982.Directors.Cut.1080p.BluRay.x264-GRP",
+     "Blade Runner 1982 ITA - ENG Director's Cut 1080p BluRay x264-GRP"),
+])
+def test_the_edition_goes_between_the_languages_and_the_resolution(release, expected):
+    """§9.1, segnalato dall'utente il 2026-12-22: "The Final Cut" mancava."""
+    job = _job(title="Blade Runner", year=1982)
+    values = release_values(job, {**detect(release), "audio_languages": None}, None, {"audio_languages": "ITA - ENG"},
+                            SHRI_RULES)
+
+    assert build_name(SHRI_RULES, values) == expected
+
+
+def test_a_cut_in_the_title_is_not_an_edition():
+    job = _job(title="Urban Legends: Final Cut", year=2000)
+    detected = detect("Urban.Legends.Final.Cut.2000.1080p.BluRay.x264-GRP")
+
+    assert release_values(job, detected, None, {}, SHRI_RULES)["edition"] is None
+
+
+def test_named_cuts_stay_out_of_the_other_trackers_names():
+    itt = upload_profiles._load_bundled_profile("itt")["upload"]["naming"]
+    detected = detect("Blade.Runner.1982.The.Final.Cut.1080p.BluRay.x264-GRP")
+
+    for rules in (itt, None):
+        assert release_values(_job(title="Blade Runner", year=1982), detected, None, {}, rules)["edition"] is None

@@ -110,6 +110,8 @@ export function TargetDecisionForm({
   disabled,
   missingSource = false,
   onSetSource,
+  hybridSources = false,
+  onWriteNotes,
 }: {
   target: UploadTarget
   draft: TargetDraft
@@ -117,6 +119,10 @@ export function TargetDecisionForm({
   disabled: boolean
   missingSource?: boolean
   onSetSource?: () => void
+  // Un HYBRID su un tracker che ne vuole le sorgenti nella descrizione
+  // (nazgarr/upload/decision.py hybrid_sources): Nazgarr non le conosce.
+  hybridSources?: boolean
+  onWriteNotes?: () => void
 }) {
   const identical = target.dupes.filter((d) => d.verdict === 'identical')
   const set = (patch: Partial<Omit<TargetDraft, 'touched'>>) => onChange(editDraft(draft, patch))
@@ -144,6 +150,17 @@ export function TargetDecisionForm({
 
       {draft.action === 'upload' && (
         <>
+          {hybridSources && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-700 dark:text-amber-400">
+              <TriangleAlertIcon className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1">{t('upload.decision.hybridSources', { tracker: target.tracker_label })}</span>
+              {onWriteNotes && (
+                <button type="button" className="shrink-0 font-medium underline underline-offset-2" onClick={onWriteNotes}>
+                  {t('upload.decision.writeNotes')}
+                </button>
+              )}
+            </p>
+          )}
           <div className="grid min-w-0 gap-1">
             <Label htmlFor={`name-${target.id}`} className="text-xs">
               {t('upload.decision.name')}

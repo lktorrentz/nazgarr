@@ -81,6 +81,8 @@ DEFAULT_RULES = {
     # "tracker_language": {audio} (codec, canali, Atmos) dalla traccia migliore
     # nella lingua del tracker, non da quella di default. None = la traccia di default.
     "audio_track": None,
+    # True: anche le versioni che guessit non conosce ("The Final Cut", named_cut) in {edition}.
+    "named_cuts": False,
     "default_group": None,  # es. "NoGroup": il gruppo quando il nome non ne dice uno
     "separator": " ",
     "group_separator": "-",
@@ -254,6 +256,7 @@ def detect(source_name: str) -> dict:
         "resolution": guess.get("screen_size"),
         "source": _source_label(guess) or _joined_remux_source(source_name),
         "edition": _edition(guess, source_name),
+        "named_cut": named_cut(source_name),
         "repack": "REPACK" if traits.repack else None,
         "hybrid": "HYBRID" if _HYBRID.search(source_name) else None,
         "service": service or None,
@@ -375,6 +378,41 @@ _HYBRID = re.compile(r"(?:^|[ ._\-\[(])HYBRID(?:$|[ ._\-\])])", re.IGNORECASE)
 # effetti, nel nome dove il modello del tracker mette {edition}. guessit
 # non lo riconosce: "AI Upscaled", "AI.Upscale", "Upscaled", in qualunque forma.
 _UPSCALE = re.compile(r"(?<![a-z0-9])(AI[ ._-]?)?upscal(?:ed|e)?(?![a-z0-9])", re.IGNORECASE)
+
+
+# Le versioni con un nome proprio che guessit non legge, o legge come parte
+# del titolo: per i tracker che le vogliono nel nome (rules.named_cuts, es.
+# ShareIsland §9.1; segnalato dall'utente, 2026-12-22). Un elenco chiuso:
+# "qualcosa Cut" prenderebbe anche i titoli.
+_NAMED_CUTS = {
+    "final": "Final Cut", "ultimate": "Ultimate Cut", "assembly": "Assembly Cut", "rogue": "Rogue Cut",
+    "producer": "Producer's Cut", "international": "International Cut",
+}
+_NAMED_CUT = re.compile(
+    r"(?<![a-z0-9])(the[ ._-]+)?(final|ultimate|assembly|rogue|producer|international)(?:['’]?s)?"
+    r"[ ._-]+cut(?![a-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def named_cut(name: str) -> str | None:
+    """"The Final Cut" (con l'articolo se il nome lo ha), l'ultima nel nome."""
+    matches = list(_NAMED_CUT.finditer(name))
+    if not matches:
+        return None
+    article, cut = matches[-1].groups()
+    return ("The " if article else "") + _NAMED_CUTS[cut.lower()]
+
+
+def _with_named_cut(edition: str | None, cut: str | None, titles: list[str | None]) -> str | None:
+    """L'edizione con la versione davanti ("The Final Cut Remastered"), se
+    non è il titolo del film ("Final Cut", "Urban Legends: Final Cut")."""
+    if not cut:
+        return edition
+    bare = cut.removeprefix("The ").lower()
+    if any(named and named.removeprefix("The ").lower() == bare for named in map(named_cut, filter(None, titles))):
+        return edition
+    return f"{cut} {edition}" if edition else cut
 
 
 def _edition(guess: dict, name: str) -> str | None:
@@ -681,6 +719,9 @@ def release_values(
     rules_in = rules
     rules = effective_rules(rules)
     values = {key: detected.get(key) for key in DETECTED_FIELDS}
+    if rules.get("named_cuts"):
+        titles = [getattr(job, "title", None), local_title]
+        values["edition"] = _with_named_cut(values["edition"], detected.get("named_cut"), titles)
     video = (mediainfo or {}).get("video") or {}
     tracks = (mediainfo or {}).get("audio") or []
     subtitles = (mediainfo or {}).get("subtitles") or []

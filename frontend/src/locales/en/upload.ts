@@ -288,6 +288,8 @@ export const upload = {
   'upload.schedule.change': 'Change time',
   'upload.schedule.badge': 'scheduled · {when}',
   'upload.schedule.failed': 'Could not change the time: {message}',
+  'upload.decision.hybridSources': 'This release is a hybrid: {tracker} wants its sources listed in the description.',
+  'upload.decision.writeNotes': 'Write them in the notes',
   'upload.decision.nameWithoutSource':
     'The name has no source (BluRay, WEB-DL…): none was found.',
   'upload.decision.confirmWithoutSource':

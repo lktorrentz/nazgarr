@@ -312,6 +312,7 @@ class UploadAnalysisResponse(BaseModel):
     seeding_here: dict[str, UploadSeedingHere] = {}  # id del target -> il torrent che già seeda quei byte
     dupes_truncated: dict[str, int] = {}  # id del target -> risultati letti da un catalogo tagliato
     languages: dict[str, UploadLanguageCheck] = {}  # id del tracker -> la sua lingua nell'audio
+    hybrid_sources: list[int] = []  # id dei tracker che vogliono le sorgenti di un HYBRID nella descrizione
     detected: dict[str, Any] = {}  # i valori rilevati per il nome, senza override
     type_basis: UploadTypeBasis | None = None
     field_options: dict[str, list[str]] = {}  # i valori che i tracker del job accettano

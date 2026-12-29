@@ -487,3 +487,27 @@ def test_a_complete_pack_follows_the_seasons_chosen_at_the_match_in_order():
     assert season_mapping(one, [1]) == {1: 4}
     movie = SimpleNamespace(content_type="movie", kind="movie", seasons_json="[]")
     assert season_mapping(movie, [1]) == {}
+
+
+def test_a_hybrid_reminds_of_its_sources_only_where_the_tracker_wants_them(db_session, tmp_path):
+    folder = tmp_path / "Blade.Runner.1982.The.Final.Cut.1080p.BluRay.x264-GRP"
+    write_video(folder / "Blade.Runner.1982.The.Final.Cut.1080p.BluRay.x264-GRP.mkv")
+    disk = make_disk(db_session, tmp_path)
+    for key in ("itt", "shareisland"):
+        upload_profiles.create_upload_profile(db_session, make_tracker(db_session, key, with_profile=False), key)
+    job = upload_jobs.create_job(db_session, disk, folder.name)
+    upload_jobs.transition(db_session, job, "identifying", "awaiting_decision", kind="movie", content_type="movie",
+                           title="Blade Runner", year=1982, seasons_json="[]")
+    for target in job.targets:
+        target.status = "awaiting_decision"
+    upload_decision.propose(db_session, job)
+    itt, shri = job.targets
+
+    analysis = json.loads(job.analysis_json)
+    assert analysis["hybrid_sources"] == [] and analysis["detected"]["edition"] == "The Final Cut"
+    assert "The Final Cut 1080p" in shri.proposed_name and "Final Cut" not in itt.proposed_name
+
+    upload_decision.update_overrides(db_session, job, {"hybrid": "HYBRID", "cleared": ["edition"]})
+
+    assert json.loads(job.analysis_json)["hybrid_sources"] == [shri.tracker_id]
+    assert "HYBRID 1080p" in shri.proposed_name and "Final Cut" not in shri.proposed_name

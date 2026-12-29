@@ -46,15 +46,16 @@ export function DecisionStep({ job }: { job: UploadJob }) {
   const missingSource = sourceMissing(job)
   // Dall'avviso sopra il nome o dalla conferma: apre i valori rilevati e ci
   // porta lì, col campo Sorgente.
-  function goToSource() {
+  function goToOverride(id: string) {
     setConfirmOpen(false)
     setOverridesOpen(true)
     // Dopo che il pannello si è aperto: prima il campo non c'è ancora.
     window.setTimeout(() => {
       document.getElementById('upload-overrides')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      document.getElementById('override-source')?.focus({ preventScroll: true })
+      document.getElementById(id)?.focus({ preventScroll: true })
     }, 50)
   }
+  const goToSource = () => goToOverride('override-source')
 
   const drafts = job.targets.map((target) => ({ target, draft: effectiveDraft(edits[target.id], target) }))
   const busy = job.targets.some((target) => target.status !== 'awaiting_decision')
@@ -126,6 +127,8 @@ export function DecisionStep({ job }: { job: UploadJob }) {
             onChange={(next) => setEdits((prev) => ({ ...prev, [target.id]: next }))}
             missingSource={missingSource}
             onSetSource={goToSource}
+            hybridSources={job.analysis?.hybrid_sources?.includes(target.tracker_id) ?? false}
+            onWriteNotes={() => goToOverride('override-notes')}
           />
         </TrackerCheckCard>
       ))}

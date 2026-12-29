@@ -146,6 +146,25 @@ describe('DecisionStep', () => {
     expect(approve.mock.calls.length).toBe(before + 1)
   })
 
+  it('reminds to list the sources of a hybrid only on the tracker that wants them', () => {
+    const hybrid = {
+      ...job,
+      targets: [target(1, 'ITT', { tracker_id: 10 }), target(2, 'ShareIsland', { tracker_id: 20 })],
+      analysis: { ...job.analysis, hybrid_sources: [20] },
+    } as unknown as UploadJob
+    render(<DecisionStep job={hybrid} />)
+
+    expect(screen.getAllByText(/wants its sources listed/).map((p) => p.textContent)).toEqual([
+      'This release is a hybrid: ShareIsland wants its sources listed in the description.',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Write them in the notes' }))
+    expect(document.getElementById('override-notes')).toBeTruthy()
+    cleanup()
+
+    render(<DecisionStep job={job} />)
+    expect(screen.queryByText(/wants its sources listed/)).toBeNull()
+  })
+
   it('explains the detected type in a popover on its tag', async () => {
     const analysis = {
       ...job.analysis, detected: { type: 'REMUX', source: 'BluRay', group: 'GRP' },

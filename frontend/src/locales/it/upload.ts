@@ -288,6 +288,8 @@ export const upload = {
   'upload.schedule.change': 'Cambia ora',
   'upload.schedule.badge': 'programmato · {when}',
   'upload.schedule.failed': 'Impossibile cambiare l’ora: {message}',
+  'upload.decision.hybridSources': 'Questa release è un ibrido: {tracker} vuole le sue sorgenti elencate nella descrizione.',
+  'upload.decision.writeNotes': 'Scrivile nelle note',
   'upload.decision.nameWithoutSource':
     'Il nome non ha la sorgente (BluRay, WEB-DL…): non è stata trovata.',
   'upload.decision.confirmWithoutSource':

@@ -36,6 +36,7 @@
     ],
     "edition": [
      "Director's Cut",
+     "The Final Cut",
      "Extended",
      "Theatrical",
      "Unrated",
@@ -303,6 +304,7 @@
      }
     }
    },
+   "hybrid_sources": [],
    "languages": {},
    "mediainfo": {
     "audio": [],
