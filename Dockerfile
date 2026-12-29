@@ -35,7 +35,7 @@ FROM mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d3795
 
 # Stage finale: backend Python + frontend statico servito dallo stesso
 # container (nazgarr/web/frontend.py) - un solo container con supervisord, un solo processo (CLAUDE.md).
-FROM python:3.12-slim@sha256:dddfd7e07f9d15aeeca61529320492139d21cac7f0070c00609243e51e4e0016
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 # MediaInfo non serve dal sistema: pymediainfo porta con sé libmediainfo
 # nelle sue wheel Linux (amd64 e arm64), e la CLI non viene mai chiamata.
