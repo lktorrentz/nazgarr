@@ -276,6 +276,7 @@ export function OverridesPanel({
                 </label>
               </div>
               <Textarea
+                id="override-notes"
                 rows={2}
                 className="font-mono text-xs"
                 placeholder={t('upload.overrides.field.notes')}

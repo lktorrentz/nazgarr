@@ -47,7 +47,7 @@ upload:
   # titolo su TVDB: lo si aggiunge a mano), NoGroup senza un gruppo, niente
   # titolo dell'episodio.
   naming:
-    version: 1
+    version: 2
     force: false
     title: local
     # ITA - ENG, ITA - MULTI da tre lingue; la sola lingua originale (FRA) se
@@ -60,6 +60,10 @@ upload:
       style: none
     # Codec, canali e Atmos della traccia italiana migliore (§9.5.14-16).
     audio_track: tracker_language
+    # Le versioni con un nome proprio ("The Final Cut") sono un'edizione (§9.1).
+    named_cuts: true
+    # Le sorgenti di un HYBRID vanno nella descrizione: la decisione lo ricorda.
+    hybrid_sources: true
     default_group: NoGroup
     group_separator: "-"
     # {format} è "UHD" solo a 2160p; le altre risoluzioni non lo scrivono.

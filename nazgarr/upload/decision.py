@@ -77,8 +77,8 @@ SOURCE_OPTIONS = ["BluRay", "3D BluRay", "HDDVD", "PAL DVD", "NTSC DVD", "DVD", 
                   "WEB-DL", "WEBRip"]
 VIDEO_CODEC_OPTIONS = ["x264", "x265", "H.264", "H.265", "AVC", "HEVC", "AV1", "VC-1", "MPEG-2", "VP9"]
 HDR_OPTIONS = ["DV HDR", "DV", "HDR10+", "HDR", "HLG"]
-EDITION_OPTIONS = ["Director's Cut", "Extended", "Theatrical", "Unrated", "Uncut", "Remastered", "IMAX",
-                   "Special Edition", "Criterion"]
+EDITION_OPTIONS = ["Director's Cut", "The Final Cut", "Extended", "Theatrical", "Unrated", "Uncut", "Remastered",
+                   "IMAX", "Special Edition", "Criterion"]
 REPACK_OPTIONS = ["REPACK", "PROPER"]
 
 
@@ -210,6 +210,7 @@ def propose(session: Session, job: UploadJob) -> None:
     dupe_values = release_values(job, from_name, mediainfo, overrides, None)
     dupe_source = upload_analysis.summary_of(job, [], analysis, dupe_values)
     threshold = settings_registry.get_int(session, upload_dupes.THRESHOLD_SETTING)
+    hybrid_sources = []
     for target in job.targets:
         _rejudge_dupes(target, dupe_source, threshold, analysis.get("seeding_here") or {})
         profile = _profile(session, target)
@@ -219,6 +220,13 @@ def propose(session: Session, job: UploadJob) -> None:
         local_title = _local_title(session, job, language, analysis) if language else None
         values = release_values(job, from_name, mediainfo, overrides, rules, local_title)
         target.proposed_name = build_name(rules, values)
+        # Un tracker che scrive le versioni con un nome proprio: il valore
+        # rilevato è quello che finisce nel suo nome, da togliere o correggere.
+        if rules.get("named_cuts"):
+            analysis["detected"]["edition"] = release_values(
+                job, from_name, mediainfo, {}, rules, local_title)["edition"]
+        if rules.get("hybrid_sources") and values.get("hybrid"):
+            hybrid_sources.append(target.tracker_id)
         audio_language = audio_language_check(target.tracker.language, mediainfo)
         category = catalog_categories.category_key(job.content_type, categories, audio_language)
         target.category_id = categories.get(category)
@@ -241,6 +249,8 @@ def propose(session: Session, job: UploadJob) -> None:
         for target in job.targets
         if (status := audio_language_check(target.tracker.language, mediainfo)) is not None
     }
+    # I tracker che vogliono le sorgenti di questo HYBRID nella descrizione (un promemoria nella decisione).
+    analysis["hybrid_sources"] = hybrid_sources
     analysis["field_options"] = field_options(session, job)
     # Prima i titoli nelle lingue dei tracker appena letti: li usano anche i nomi dei file generati.
     job.analysis_json = json.dumps(analysis)

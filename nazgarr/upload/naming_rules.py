@@ -27,6 +27,10 @@ _LANGUAGES = ("audio_languages", "subs_languages")
 TITLE_CHOICES = ("original", "local", "local_original")
 LANGUAGE_STYLES = ("none", "all", "primary_first")
 AUDIO_TRACKS = ("tracker_language",)
+# Sì o no. hybrid_sources non cambia il nome: il tracker vuole le sorgenti di
+# un HYBRID nella descrizione, e la decisione lo ricorda. Sta qui perché di un
+# profilo bundlato già in uso si aggiornano solo queste regole.
+_FLAGS = ("named_cuts", "hybrid_sources")
 
 
 class NamingRulesError(CodedError):
@@ -52,6 +56,9 @@ def validate(rules) -> dict:
         if value is None:
             continue
         if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
+            raise NamingRulesError(key)
+    for key in _FLAGS:
+        if rules.get(key) is not None and not isinstance(rules[key], bool):
             raise NamingRulesError(key)
     if rules.get("title") is not None and rules["title"] not in TITLE_CHOICES:
         raise NamingRulesError("title")

@@ -288,6 +288,8 @@ export const upload = {
   'upload.schedule.change': 'Change time',
   'upload.schedule.badge': 'scheduled · {when}',
   'upload.schedule.failed': 'Could not change the time: {message}',
+  'upload.decision.hybridSources': 'This release is a hybrid: {tracker} wants its sources listed in the description.',
+  'upload.decision.writeNotes': 'Write them in the notes',
   'upload.decision.nameWithoutSource':
     'The name has no source (BluRay, WEB-DL…): none was found.',
   'upload.decision.confirmWithoutSource':
@@ -399,6 +401,7 @@ export const upload = {
   'upload.event.mediainfo_failed': 'Could not read the mediainfo of the main video.',
   'upload.event.already_on_client': 'Found on {count} torrent(s) already in a client.',
   'upload.event.dolby_vision_from_stream': 'MediaInfo did not see Dolby Vision (the container does not declare it): found in the video stream, profile {profile}. Check the HDR field.',
+  'upload.event.dolby_vision_undeclared': 'The video stream has Dolby Vision (profile {profile}) that the container does not declare: players treat the file as HDR10, so the name says HDR.',
   'upload.event.pack_mixed': 'The episodes of the pack differ in: {fields}.',
   'upload.event.grabbed_from_tracker': 'Radarr/Sonarr downloaded this from {trackers}.',
   'upload.event.other_upload_same_files': 'Other uploads not finished yet have the same files: {jobs}.',

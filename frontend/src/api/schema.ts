@@ -5734,6 +5734,11 @@ export interface components {
                 [key: string]: components["schemas"]["UploadLanguageCheck"];
             };
             /**
+             * Hybrid Sources
+             * @default []
+             */
+            hybrid_sources: number[];
+            /**
              * Detected
              * @default {}
              */

@@ -355,7 +355,7 @@ def mixed(job: UploadJob) -> dict[str, list[str]]:
         if not is_video(path):
             continue
         summary = mediainfo_util.extract_summary(path)
-        dovi_probe.complete(summary, path)  # un episodio senza dvcC non è un pack misto
+        dovi_probe.complete(summary, path, always=True)  # un episodio senza dvcC non è un pack misto
         for field, value in signature(path, summary).items():
             if value is not None:
                 values.setdefault(field, set()).add(str(value))
